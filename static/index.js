@@ -54,10 +54,15 @@ devicesContainer.addEventListener('click', async e => {
       : await refreshDevice(deviceId)
     if (!updated) return // token prompt cancelled
     devices = devices.map(d => d.id === updated.id ? updated : d)
-    const label = outletId
-      ? `${updated.name} / ${updated.outlets.find(o => o.outlet_id === outletId)?.name ?? outletId}`
-      : updated.name
-    showToast(action ? `${label} turned ${action}` : `Back online: ${label}`, 'success')
+    const target = outletId ? updated.outlets.find(o => o.outlet_id === outletId) : updated
+    const label = outletId ? `${updated.name} / ${target?.name ?? outletId}` : updated.name
+    if (!updated.is_online || (action && target?.is_on == null)) {
+      showToast(`Unable to verify status: ${label}`, 'warning')
+    } else if (action && target.is_on !== (action === 'on')) {
+      showToast(`${label} is still ${target.is_on ? 'on' : 'off'}`, 'warning')
+    } else {
+      showToast(action ? `${label} turned ${action}` : `Back online: ${label}`, 'success')
+    }
   } catch (error) {
     const name = devices.find(d => d.id === deviceId)?.name ?? deviceId
     showToast(`${error.message}: ${name}`, 'danger')

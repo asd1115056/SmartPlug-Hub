@@ -30,7 +30,7 @@ class DeviceNotFoundError(DeviceError):
 class ChildState:
     outlet_id: str      # Kasa: child.device_id / MiIO: str(index)
     hw_alias: str | None
-    is_on: bool
+    is_on: bool | None
     watts: float | None = None
 
 
@@ -39,7 +39,7 @@ class DeviceState:
     hw_alias: str | None
     hw_model: str | None
     hw_is_strip: bool
-    is_on: bool
+    is_on: bool | None
     children: list[ChildState] = field(default_factory=list)
     watts: float | None = None
 

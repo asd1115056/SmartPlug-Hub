@@ -15,7 +15,7 @@ from .device_service import DeviceEntry
 class OutletOut(BaseModel):
     outlet_id: str
     name: str
-    is_on: bool
+    is_on: bool | None
     watts: float | None
     has_token: bool = False
 
@@ -38,7 +38,7 @@ class DeviceOut(BaseModel):
 class AdminOutletOut(BaseModel):
     outlet_id: str
     name: str
-    is_on: bool
+    is_on: bool | None
     watts: float | None
     token: str | None
 

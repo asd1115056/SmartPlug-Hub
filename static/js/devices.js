@@ -73,7 +73,7 @@ function deviceCard(d, loading) {
         <small>${String(i + 1).padStart(2, '0')}</small>
         <span>${esc(o.name)} ${lock(o)}</span>
         <span>${d.is_online ? watts(o.watts) : '— W'}</span>
-        ${power(d, o, loading)}
+        ${o.is_on == null ? '<small>Unavailable</small>' : power(d, o, loading)}
       </div>`).join('') || '<p class="mt-3">No outlet data yet</p>'}`
   }
   return `<article class="device-card ${loading ? 'loading' : ''}" aria-busy="${loading}"

@@ -40,7 +40,7 @@ export function detectChanges(prev, next, pending, notify) {
     if (d.is_strip) {
       for (const o of d.outlets) {
         const prevO = old.outlets.find(p => p.outlet_id === o.outlet_id)
-        if (prevO && prevO.is_on !== o.is_on) {
+        if (prevO?.is_on != null && o.is_on != null && prevO.is_on !== o.is_on) {
           notify(`${d.name} / ${o.name} turned ${o.is_on ? 'on' : 'off'}`, 'info')
         }
       }

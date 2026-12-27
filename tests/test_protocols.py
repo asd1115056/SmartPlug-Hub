@@ -39,3 +39,18 @@ def test_tuya_unknown_is_not_off(monkeypatch, data):
         with pytest.raises(DeviceOfflineError):
             tuya._sync_probe(*args)
     device.close.assert_called_once()
+
+
+def test_miio_partial_status_keeps_physical_positions(monkeypatch):
+    device = Mock()
+    device.send.return_value = [
+        {"siid": 3, "piid": 1, "code": 0, "value": False},
+        {"siid": 4, "piid": 1, "code": -4004},
+        {"siid": 5, "piid": 1, "code": 0, "value": False},
+    ]
+    monkeypatch.setattr(miio, "MiotDevice", Mock(return_value=device))
+    state = miio._get_status_sync("192.0.2.1", Mock(), miio.SUPPORTED_DEVICES["cuco.plug.wp12"])
+    assert [(c.outlet_id, c.is_on) for c in state.children[:3]] == [
+        ("1", False), ("2", None), ("3", False),
+    ]
+    assert state.is_on is None
