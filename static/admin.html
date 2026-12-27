@@ -3,13 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="/static/js/theme.js"></script>
   <title>SmartPlug Hub — Admin</title>
   <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
   <link href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/admin.css">
 </head>
 <body>
+
+<nav class="topbar">
+    <div class="shell">
+      <a class="brand" href="/"><i class="bi bi-lightning-charge"></i>SmartPlug</a>
+      <a href="/">Dashboard</a>
+      <a href="/admin" aria-current="page">Admin</a>
+      <label class="search-box" id="adminSearch" hidden>
+        <i class="bi bi-search"></i>
+        <input type="search" id="deviceFilter" aria-label="Search devices or groups" placeholder="Search devices or groups" autocomplete="off">
+      </label>
+      <button id="theme-toggle" class="icon-button"></button>
+      <button id="logoutBtn" class="icon-button" hidden title="Sign out" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+    </div>
+  </nav>
 
 <!-- ══ Login ══ -->
 <div id="loginView">
@@ -28,96 +44,46 @@
   </div>
 </div>
 
-<!-- ══ Admin ══ -->
-<div id="adminView">
-
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand navbar-dark bg-dark border-bottom border-secondary">
-    <div class="container">
-      <span class="navbar-brand">
-        <i class="bi bi-plug-fill text-success me-2"></i>SmartPlug Hub — Admin
-      </span>
-      <div class="d-flex align-items-center gap-2">
-        <a href="/" class="btn btn-sm btn-outline-secondary">
-          <i class="bi bi-house me-1"></i>Dashboard
-        </a>
-        <div class="position-relative">
-          <button id="menuBtn" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-three-dots-vertical"></i>
-          </button>
-          <div id="menuDropdown" class="admin-dropdown">
-            <div id="logoutBtn" class="admin-dropdown-item danger">
-              <i class="bi bi-box-arrow-right"></i>Sign out
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </nav>
-
-  <!-- Main content -->
-  <div class="container py-4">
-
-    <!-- Scan section -->
-    <div id="scanSection" class="scan-section mb-4">
-      <div class="d-flex align-items-center justify-content-between">
-        <div>
-          <div class="fw-semibold">Scan Network</div>
-          <div class="text-muted small">Discover smart plugs on all local interfaces</div>
-        </div>
-        <button id="scanBtn" class="btn btn-primary btn-sm">
-          <i class="bi bi-radar me-1"></i>Scan
-        </button>
-      </div>
-      <div id="scanResults" class="mt-3" hidden></div>
-    </div>
-
-    <!-- Devices -->
-    <div class="d-flex align-items-center justify-content-between mb-3">
-      <span class="fw-semibold">Devices <span id="deviceCount" class="badge bg-secondary ms-1">0</span></span>
-      <input id="deviceFilter" type="search" class="form-control form-control-sm"
-        placeholder="Filter by name, MAC, group…" style="width:220px">
-    </div>
-    <div id="deviceCards" class="row g-3"></div>
-
+<main id="adminView" class="shell">
+  <div class="pair admin-heading">
+    <h1>Devices <small id="deviceCount">0</small></h1>
+    <button id="scanBtn" class="btn btn-primary"><i class="bi bi-radar me-2"></i>Scan network</button>
   </div>
-</div>
-
-<!-- ══ Panel backdrop ══ -->
-<div id="panelBackdrop" class="panel-backdrop"></div>
-
-<!-- ══ Detail Panel ══ -->
-<div id="detailPanel" class="detail-panel">
-  <div class="panel-head">
-    <div class="d-flex justify-content-between align-items-start">
-      <div>
-        <div id="panelName" class="fw-semibold fs-6"></div>
-        <div id="panelStatus" class="mt-1 small text-muted"></div>
-        <div class="form-check form-switch small mt-2 mb-0">
+  <div id="scanResults" hidden></div>
+  <div class="workspace">
+    <div class="inventory">
+      <div class="device-columns"><span>Device</span><span>Group</span><span>Status</span></div>
+      <div id="deviceCards"></div>
+    </div>
+    <div id="emptyPanel">Select a device to edit its settings.</div>
+    <div id="detailPanel">
+      <div class="pair">
+        <h2 id="panelName"></h2>
+        <label class="form-check form-switch">
           <input id="panelHiddenInput" class="form-check-input" type="checkbox" role="switch">
-          <label class="form-check-label" for="panelHiddenInput">Hide from dashboard</label>
-          <i class="bi bi-info-circle ms-1 text-muted"
-            title="Hidden devices can't be seen or controlled from the main page or the public API"></i>
-        </div>
+          Show on dashboard
+        </label>
       </div>
-      <button id="panelClose" class="btn btn-sm btn-outline-secondary py-0 px-2">
-        <i class="bi bi-x-lg"></i>
-      </button>
-    </div>
-  </div>
-
-  <!-- Name + Group -->
-  <div class="panel-sec">
-    <div class="mb-3">
-      <label class="form-label fw-semibold">Name</label>
-      <input id="panelNameInput" class="form-control">
-    </div>
+      <div class="fields">
+        <label>Device name<input id="panelNameInput" class="form-control"></label>
+        <label>Group<input id="panelGroupInput" class="form-control"></label>
+      </div>
+  <!-- Device token (non-strip only) -->
+  <div id="panelDeviceTokenSec" class="panel-sec" hidden>
     <div>
-      <label class="form-label fw-semibold">Group</label>
-      <input id="panelGroupInput" class="form-control">
+      <label class="form-label fw-semibold">Access Token</label>
+      <input id="panelDeviceToken" class="form-control form-control-sm font-monospace" type="password"
+        placeholder="blank = no restriction" autocomplete="off">
     </div>
   </div>
 
+      <div id="panelOutletsSec" hidden>
+        <div class="outlet-fields"><span>#</span><span>Outlet name</span><span>Control token</span></div>
+        <div id="panelOutlets"></div>
+      </div>
+      <details id="advanced">
+        <summary>Connection and advanced settings</summary>
+        <div id="panelStatus"></div>
   <!-- Info (read-only) -->
   <div class="panel-sec">
     <div class="panel-sec-title">Device Info</div>
@@ -201,39 +167,15 @@
     </div>
   </div>
 
-  <!-- Device token (non-strip only) -->
-  <div id="panelDeviceTokenSec" class="panel-sec" hidden>
-    <div>
-      <label class="form-label fw-semibold">Access Token</label>
-      <input id="panelDeviceToken" class="form-control form-control-sm font-monospace" type="text"
-        placeholder="blank = no restriction" autocomplete="off">
+      </details>
+      <div class="actions">
+        <button id="panelDeleteBtn" class="btn">Remove device</button>
+        <button id="panelClose" class="btn btn-outline-secondary">Cancel</button>
+        <button id="panelSaveBtn" class="btn btn-primary">Save changes</button>
+      </div>
     </div>
   </div>
-
-  <!-- Outlets (strip only) -->
-  <div id="panelOutletsSec" class="panel-sec" hidden>
-    <div class="panel-sec-title">Outlets</div>
-    <div id="panelOutlets"></div>
-    <div class="text-muted small mt-2">
-      <i class="bi bi-info-circle me-1"></i>Names and tokens saved with Save Changes below
-    </div>
-  </div>
-
-  <!-- Save -->
-  <div class="panel-sec">
-    <button id="panelSaveBtn" class="btn btn-primary btn-sm w-100">
-      <i class="bi bi-floppy me-1"></i>Save Changes
-    </button>
-  </div>
-
-  <!-- Delete -->
-  <div class="panel-sec">
-    <button id="panelDeleteBtn" class="btn btn-outline-danger btn-sm w-100">
-      <i class="bi bi-trash me-1"></i>Delete Device
-    </button>
-  </div>
-</div>
-
+</main>
 <!-- ══ Delete Confirm Modal ══ -->
 <div class="modal fade" id="deleteModal" tabindex="-1">
   <div class="modal-dialog modal-sm">

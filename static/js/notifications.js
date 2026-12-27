@@ -7,13 +7,6 @@ const ICONS = {
   info:    'bi-info-circle-fill',
 }
 
-const COLOR = {
-  success: 'text-bg-success',
-  warning: 'text-bg-warning',
-  danger:  'text-bg-danger',
-  info:    'text-bg-info',
-}
-
 // Shared with the admin page, which has the toast container but no notification bell
 const toastContainer = document.getElementById('toast-container')
 const notifBadge = document.getElementById('notif-badge')
@@ -26,23 +19,35 @@ export function showToast(msg, type = 'danger') {
   const icon = ICONS[type] ?? ICONS.danger
 
   const el = document.createElement('div')
-  el.className = `toast rounded-pill ${COLOR[type] ?? COLOR.danger} border-0`
-  el.setAttribute('role', 'alert')
+  el.className = `toast type-${type}`
+  el.setAttribute('role', type === 'danger' ? 'alert' : 'status')
   el.innerHTML = `
     <div class="d-flex align-items-center gap-2 px-3 py-2">
       <i class="bi ${icon} flex-shrink-0"></i>
       <span class="toast-body p-0">${esc(msg)}</span>
-      <button type="button" class="btn-close btn-close-white flex-shrink-0 ms-auto" style="font-size:.7rem" data-bs-dismiss="toast"></button>
+      <button type="button" class="btn-close flex-shrink-0 ms-auto" style="font-size:.7rem" aria-label="Dismiss" data-bs-dismiss="toast"></button>
     </div>`
+  if (toastContainer.childElementCount >= 2) {
+    const oldest = toastContainer.firstElementChild
+    // Bootstrap still needs its element until the transition completes.
+    const instance = bootstrap.Toast.getInstance(oldest)
+    oldest.remove()
+    if (oldest.classList.contains('showing')) {
+      oldest.addEventListener('shown.bs.toast', () => instance.hide(), { once: true })
+    } else {
+      instance.hide()
+    }
+  }
   toastContainer.appendChild(el)
   const delay = (type === 'success' || type === 'info') ? 2500 : 5000
   const toast = new bootstrap.Toast(el, { delay })
   toast.show()
-  el.addEventListener('hidden.bs.toast', () => el.remove())
+  el.addEventListener('hidden.bs.toast', () => { toast.dispose(); el.remove() })
 
   history.unshift({ msg, type, icon, time: new Date().toISOString() })
   if (history.length > 20) history.pop()
-  unreadCount++
+  if (notifDropdown && !notifDropdown.classList.contains('d-none')) _renderDropdown()
+  else unreadCount++
   _updateBadge()
 }
 

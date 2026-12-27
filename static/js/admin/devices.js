@@ -70,32 +70,15 @@ export function renderDeviceCards(devices, filter = '') {
   }
 
   deviceCards.innerHTML = filtered.map(d => {
-    const dotClass = d.is_online ? 'online' : 'offline'
-    const cardClass = d.is_online ? '' : 'offline'
-    const displayName = d.name || d.hw_alias || d.mac
-    const model = d.hw_model ? `${esc(d.hw_model)} ${_protocolBadge(d.type)}` : _protocolBadge(d.type)
-    const group = d.group_name
-      ? `<div class="adc-group"><i class="bi bi-folder me-1"></i>${esc(d.group_name)}</div>`
-      : ''
-    const meta = [_formatMac(d.mac), d.last_known_ip].filter(Boolean).join(' · ')
-    const hidden = d.is_hidden
-      ? '<span class="adc-hidden" title="Hidden from dashboard"><i class="bi bi-eye-slash"></i></span>'
-      : ''
-
+    const name = d.name || d.hw_alias || _formatMac(d.mac)
+    const hidden = d.is_hidden ? '<i class="bi bi-eye-slash" title="Hidden"></i>' : ''
     return `
-      <div class="col-lg-4 col-md-6">
-        <div class="admin-device-card ${cardClass}" data-device-id="${esc(d.id)}" role="button">
-          <div class="d-flex gap-2">
-            <div class="adc-dot ${dotClass}"></div>
-            <div class="flex-fill">
-              <div class="adc-name">${esc(displayName)}${hidden}</div>
-              <div class="adc-model">${model}</div>
-              ${group}
-              ${meta ? `<div class="adc-meta">${esc(meta)}</div>` : ''}
-            </div>
-          </div>
-        </div>
-      </div>`
+      <button class="admin-device-card device-columns" data-device-id="${esc(d.id)}">
+        <span><strong>${esc(name)} ${hidden}</strong>
+          <small>${esc(d.type)} ${esc(d.hw_model)}</small></span>
+        <span>${esc(d.group_name || '—')}</span>
+        <span class="${d.is_online ? 'online' : 'offline'}">${d.is_online ? 'Online' : 'Offline'}</span>
+      </button>`
   }).join('')
 }
 
@@ -262,17 +245,12 @@ export function fillDetailPanel(device) {
   // Outlets (strip only)
   if (device.hw_is_strip && device.outlets?.length) {
     panel.outlets.innerHTML = device.outlets.map((o, i) => `
-      <div class="border rounded p-2 mb-2">
-        <div class="d-flex align-items-center gap-1 mb-1">
-          <span class="badge bg-secondary font-monospace">${i}</span>
-          <input class="form-control form-control-sm js-outlet-name" data-outlet-id="${esc(o.outlet_id)}"
-            value="${esc(o.name)}" placeholder="Name">
-        </div>
-        <div class="d-flex gap-1">
-          <span class="badge bg-secondary font-monospace invisible">${i}</span>
-          <input class="form-control form-control-sm js-outlet-token font-monospace" data-outlet-id="${esc(o.outlet_id)}"
-            value="${esc(o.token ?? '')}" placeholder="Access token (blank = no restriction)" autocomplete="off">
-        </div>
+      <div class="outlet-fields">
+        <span>${String(i + 1).padStart(2, '0')}</span>
+        <input class="form-control js-outlet-name" data-outlet-id="${esc(o.outlet_id)}"
+          aria-label="Outlet ${i + 1} name" value="${esc(o.name)}" placeholder="Name">
+        <input type="password" class="form-control js-outlet-token" data-outlet-id="${esc(o.outlet_id)}"
+          aria-label="Outlet ${i + 1} token" value="${esc(o.token ?? '')}" placeholder="Not set" autocomplete="new-password">
       </div>`).join('')
     panel.outletsSec.hidden = false
   } else {
@@ -283,9 +261,9 @@ export function fillDetailPanel(device) {
 // Only what mirrors the server, so a live update never overwrites what the user is editing
 export function fillPanelInfo(device) {
   // The switch saves on its own; skip it while its request is in flight
-  if (!panel.hiddenInput.disabled) panel.hiddenInput.checked = device.is_hidden
+  if (!panel.hiddenInput.disabled) panel.hiddenInput.checked = !device.is_hidden
   if (device.is_online) {
-    panel.status.innerHTML = '<span style="color:#198754"><i class="bi bi-circle-fill me-1" style="font-size:.45rem"></i>Online</span>'
+    panel.status.innerHTML = '<span class="online"><i class="bi bi-circle-fill me-1" style="font-size:.45rem"></i>Online</span>'
   } else {
     panel.status.innerHTML = '<span class="text-muted">○ Offline</span>'
   }

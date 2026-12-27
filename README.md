@@ -334,3 +334,46 @@ the admin panel, where its card is marked with a crossed-out eye.
 Devices are identified by an 8-character hex ID derived from their MAC address (first 8 characters of SHA-256). This remains stable even when the device's IP address changes.
 
 Example: MAC `AA:BB:CC:DD:EE:FF` → ID `a1b2c3d4`
+
+## Dashboard
+
+![Dashboard with two six-outlet strips and four plugs](docs/dashboard.png)
+
+Search matches device and outlet names across groups. Clear the search to return to
+the selected group. Use the sun or moon button to change the browser's saved theme.
+The bell keeps the last 20 notifications until page reload. Up to two toasts appear
+at once. A dash indicates unavailable power data. Offline devices have a Reconnect action.
+
+## Tests
+
+Run from the repository root with the development dependencies installed.
+
+```sh
+uv run pytest -q
+node --test tests/dashboard.test.mjs
+```
+
+Browser tests use Node.js 22.12+ and Playwright with mocked HTTP and SSE.
+No running server, device credentials or physical plugs are needed. The following
+optional setup installs test tools outside the checkout.
+
+```sh
+tools_dir=$(mktemp -d)
+npm install --prefix "$tools_dir" playwright
+export NODE_PATH="$tools_dir/node_modules"
+"$tools_dir/node_modules/.bin/playwright" install chromium
+node --test tests/browser/*.test.cjs
+```
+
+Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable instead
+of running the browser install command.
+
+## Admin workspace
+
+![Admin editing a six-outlet strip](docs/admin.png)
+
+Sign in at `/admin`, then use **Scan network** to discover devices on the server's
+local interfaces. Select a device to edit its name, group and outlet settings.
+**Show on dashboard** applies immediately. Use **Save changes** for the other fields.
+Clear a token field to remove that restriction. Connection settings are under
+**Connection and advanced settings**. Both pages share the browser theme.

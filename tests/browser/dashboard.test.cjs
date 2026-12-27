@@ -1,0 +1,58 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { openPage } = require('./page.cjs')
+
+function strip(id, count) {
+  return {
+    id, type: id, name: id, is_strip: true, is_online: true, watts: null,
+    outlets: Array.from({ length: count }, (_, i) => ({
+      outlet_id: String(i + 1), name: 'Socket ' + (i + 1), is_on: false, watts: null,
+    })),
+  }
+}
+
+function publish(page, devices) {
+  return page.evaluate(ds => stream.onmessage({ data: JSON.stringify(ds) }), devices)
+}
+
+test('live updates retain focus, reconnect and handle long labels', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  const devices = [strip('kasa', 6), strip('miio', 3)]
+  await publish(page, devices)
+  assert.equal(await page.locator('.outlet-row').count(), 9)
+  assert.match(await page.locator('.outlet-row').first().innerText(), /— W/)
+  await page.locator('.toggle-switch').first().focus()
+  devices[1].outlets[1].is_on = true
+  await publish(page, devices)
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.outletId), '1')
+  await publish(page, [devices[1]])
+  assert.equal(await page.locator('.toggle-switch:focus').count(), 0)
+  await page.evaluate(() => stream.onerror())
+  await page.waitForSelector('#server-offline-banner')
+  await page.waitForFunction(() => !!window.stream)
+  await publish(page, Array.from({ length: 64 }, (_, i) => ({
+    ...strip(String(i), 6), name: 'X'.repeat(150), group_name: 'Group ' + i,
+  })))
+  assert.equal(await page.isVisible('#server-offline-banner'), false)
+  assert.equal(await page.locator('.device-card').count(), 64)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test('failed power requests release the target, burst notifications are bounded', async t => {
+  const page = await openPage(t, '/', route => route.fulfill({status: 503, json: { detail: 'Offline' }}))
+  await publish(page, [strip('kasa', 6)])
+  await page.locator('.toggle-switch').first().click()
+  await page.waitForSelector('.toast.type-danger')
+  assert.equal(await page.locator('.loading').count(), 0)
+  await page.evaluate(async () => {
+    const { showToast } = await import('/static/js/notifications.js')
+    for (let i = 0; i < 23; i++) showToast('Event ' + i, 'info')
+  })
+  await page.waitForSelector('.toast.show:not(.showing)')
+  assert.equal(await page.locator('.toast').count(), 2)
+  await page.click('#notif-btn')
+  assert.equal(await page.locator('.notif-item').count(), 20)
+  await page.click('#theme-toggle')
+  await page.reload()
+  assert.equal(await page.getAttribute('html', 'data-bs-theme'), 'light')
+})
