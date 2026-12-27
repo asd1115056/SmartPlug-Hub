@@ -28,6 +28,8 @@ async def add_device(
     tuya_local_key: str | None = None,
     tuya_product_id: str | None = None,
 ) -> DeviceRow:
+    if device_type not in _CREDENTIAL_FIELDS:
+        raise ValueError(f"Unknown device type: {device_type!r}")
     row = DeviceRow(
         id=mac_to_id(mac),
         mac=normalize_mac(mac),

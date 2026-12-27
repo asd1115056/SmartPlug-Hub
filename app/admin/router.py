@@ -186,7 +186,7 @@ async def set_outlet_token(
     svc: DeviceService = Depends(_svc),
 ) -> AdminDeviceOut:
     await _require_device(device_id, db)
-    token = body.token.strip() if body.token else None
+    token = (body.token or "").strip() or None
     # Only checkable once the outlet list is known (first successful poll). Clearing is always
     # allowed so a token left on an outlet that no longer exists can still be removed.
     entry = svc.find_device(device_id)
@@ -195,6 +195,5 @@ async def set_outlet_token(
             raise HTTPException(status_code=404, detail="Outlet not found")
     await db.set_outlet_token(device_id, outlet_id, token)
     svc.set_outlet_token(device_id, outlet_id, token)
-    row = await db.get_device(device_id)
-    assert row is not None
+    row = await _require_device(device_id, db)
     return build_admin_device_out(row, svc.find_device(device_id))
