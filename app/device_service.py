@@ -116,7 +116,8 @@ class DeviceService:
         logger.info("set_power %s outlet=%s on=%s", device_id, outlet_id, on)
         entry = self.get_device(device_id)
         try:
-            state = await entry.queue.submit(outlet_id, on)
+            # Identical pending commands share the same future across callers.
+            state = await asyncio.shield(entry.queue.submit(outlet_id, on))
         except DeviceOfflineError:
             self._mark_offline(device_id, entry)
             raise
@@ -150,9 +151,14 @@ class DeviceService:
         entry = self.get_device(device_id)
         future = self._refreshes.get(device_id)
         if future is None:
+            # With no cached IP, the queue's config resolver already discovers it.
+            rediscover = entry.config.last_known_ip is not None
+
             async def action(backend: DeviceBackend, config: DeviceConfig) -> DeviceState:
                 await backend.close()
-                return await backend.probe(await self._discover(entry))
+                if rediscover:
+                    config = await self._discover(entry)
+                return await backend.probe(config)
 
             future = entry.queue.run(action)
             self._refreshes[device_id] = future
