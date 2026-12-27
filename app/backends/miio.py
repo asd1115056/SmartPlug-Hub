@@ -213,7 +213,10 @@ def _get_status_sync(ip: str, cfg: DeviceConfig, profile: MiotProfile) -> Device
         raise DeviceOfflineError(f"{cfg.mac} unreachable: {e}") from e
 
     ok = [r for r in results if r.get("code") == 0]
-    switch_values = {r["siid"]: bool(r["value"]) for r in ok if r.get("piid") == 1}
+    switch_values = {
+        r["siid"]: bool(r["value"]) for r in ok
+        if r.get("piid") == 1 and r.get("value") is not None
+    }
     if not switch_values.keys() & siid_map.keys():
         raise DeviceRejectedError(f"{cfg.mac} returned no outlet states")
     power_result = next(
@@ -224,16 +227,16 @@ def _get_status_sync(ip: str, cfg: DeviceConfig, profile: MiotProfile) -> Device
     watts = float(power_result["value"]) if power_result else None
 
     children = [
-        ChildState(outlet_id=oid, hw_alias=alias, is_on=switch_values[siid])
-        for siid, (oid, alias) in sorted(siid_map.items())
-        if siid in switch_values
+        ChildState(outlet_id=oid, hw_alias=alias, is_on=switch_values.get(siid))
+        for siid, (oid, alias) in siid_map.items()
     ]
 
+    states = [child.is_on for child in children]
     return DeviceState(
         hw_alias=None,
         hw_model=profile.model,
         hw_is_strip=True,
-        is_on=any(c.is_on for c in children),
+        is_on=True if any(states) else (None if None in states else False),
         children=children,
         watts=watts,
     )

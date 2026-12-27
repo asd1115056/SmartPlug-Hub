@@ -56,3 +56,17 @@ test('failed power requests release the target, burst notifications are bounded'
   await page.reload()
   assert.equal(await page.getAttribute('html', 'data-bs-theme'), 'light')
 })
+
+test('partial strip readings preserve positions and mismatched power warns', async t => {
+  const device = strip('miio', 3)
+  device.outlets[1].is_on = null
+  const page = await openPage(t, '/', route => route.fulfill({ json: device }))
+  await publish(page, [device])
+  const rows = page.locator('.outlet-row')
+  assert.match(await rows.nth(1).innerText(), /Unavailable/)
+  assert.equal(await rows.nth(1).locator('button').count(), 0)
+  assert.match(await rows.nth(2).innerText(), /^03/)
+  await rows.nth(2).locator('button').click()
+  await page.waitForSelector('.toast.type-warning')
+  assert.match(await page.locator('.toast').first().innerText(), /Socket 3 is still off/)
+})
