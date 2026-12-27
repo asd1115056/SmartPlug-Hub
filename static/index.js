@@ -16,10 +16,22 @@ let activeGroup = ''
 const pending = new Set()
 
 function render() {
+  // The grids are rebuilt on each SSE snapshot. Restore only the same control.
+  const focused = document.activeElement
   const view = dashboardView(devices, activeGroup, searchQuery)
   activeGroup = view.selected
   renderTabs(view, onTabSelect)
   renderDevices(view, pending)
+  if (focused.matches('[data-group]')) {
+    document.querySelector(`[data-group="${CSS.escape(focused.dataset.group)}"]`)?.focus({ preventScroll: true })
+  } else if (focused.matches('.toggle-switch, .refresh-btn')) {
+    const { deviceId, outletId } = focused.dataset
+    const controls = devicesContainer.querySelectorAll('button[data-device-id]')
+    const match = Array.from(controls).find(button =>
+      button.dataset.deviceId === deviceId && button.dataset.outletId === outletId &&
+      button.matches('.refresh-btn') === focused.matches('.refresh-btn'))
+    match?.focus({ preventScroll: true })
+  }
 }
 
 function onTabSelect(group) {
