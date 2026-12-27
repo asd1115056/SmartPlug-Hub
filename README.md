@@ -367,3 +367,13 @@ node --test tests/browser/*.test.cjs
 
 Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable instead
 of running the browser install command.
+
+## Admin workspace
+
+![Admin editing a six-outlet strip](docs/admin.png)
+
+Sign in at `/admin`, then use **Scan network** to discover devices on the server's
+local interfaces. Select a device to edit its name, group and outlet settings.
+**Show on dashboard** applies immediately. Use **Save changes** for the other fields.
+Clear a token field to remove that restriction. Connection settings are under
+**Connection and advanced settings**. Both pages share the browser theme.
