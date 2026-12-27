@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .db import Device as DeviceRow
 from .device_service import DeviceEntry
@@ -83,7 +83,7 @@ class DiscoveredDeviceOut(BaseModel):
 
 
 class SetPowerRequest(BaseModel):
-    outlet_id: str | None = None
+    outlet_id: str | None = Field(default=None, min_length=1)
     on: bool
     token: str | None = None
 
