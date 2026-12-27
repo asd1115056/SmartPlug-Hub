@@ -11,7 +11,7 @@ import { connectSSE } from './js/sse.js'
 // ── State ─────────────────────────────────────────────────────────────────────
 
 let _devices = []
-let _activeDeviceId = null
+let editingDevice = null
 let loadQueue = Promise.resolve()
 let isLiveReloadQueued = false
 let isLiveConnected = false
@@ -122,7 +122,7 @@ function onLiveUpdate() {
 
 function renderCards() {
   renderDeviceCards(_devices, deviceFilter.value)
-  markSelected(_activeDeviceId)
+  markSelected(editingDevice?.id)
 }
 
 function markSelected(deviceId) {
@@ -132,8 +132,8 @@ function markSelected(deviceId) {
 }
 
 function syncOpenPanel() {
-  if (!_activeDeviceId) return
-  const device = _devices.find(d => d.id === _activeDeviceId)
+  if (!editingDevice) return
+  const device = _devices.find(d => d.id === editingDevice?.id)
   if (device) fillPanelInfo(device)
   else closePanel()   // deleted elsewhere
 }
@@ -204,7 +204,7 @@ async function handleScanAdd(deviceData) {
 function openPanel(deviceId) {
   const device = _devices.find(d => d.id === deviceId)
   if (!device) return
-  _activeDeviceId = deviceId
+  editingDevice = device
   markSelected(deviceId)
 
   fillDetailPanel(device)
@@ -226,7 +226,7 @@ panel.kasaPasswordToggle.addEventListener('click', () => {
 })
 
 function closePanel() {
-  _activeDeviceId = null
+  editingDevice = null
   panelBackdrop.classList.remove('open')
   detailPanel.classList.remove('open')
   markSelected(null)
@@ -240,7 +240,7 @@ panelBackdrop.addEventListener('click', closePanel)
 // Applies at once, unlike the panel's other fields: only is_hidden is sent, so unsaved edits
 // elsewhere in the panel stay as they are until Save
 panel.hiddenInput.addEventListener('change', async () => {
-  const deviceId = _activeDeviceId
+  const deviceId = editingDevice?.id
   if (!deviceId) return
   const isHidden = panel.hiddenInput.checked
   panel.hiddenInput.disabled = true
@@ -248,7 +248,7 @@ panel.hiddenInput.addEventListener('change', async () => {
     await adminApi.updateDevice(deviceId, { is_hidden: isHidden })
     showToast(isHidden ? 'Hidden from dashboard' : 'Shown on dashboard', 'success')
   } catch (err) {
-    if (_activeDeviceId === deviceId) panel.hiddenInput.checked = !isHidden
+    if (editingDevice?.id === deviceId) panel.hiddenInput.checked = !isHidden
     if (err.status === 401) onUnauth()
     else showToast(err.message || 'Failed to change visibility', 'danger')
   } finally {
@@ -260,8 +260,8 @@ panel.hiddenInput.addEventListener('change', async () => {
 // ── Panel save ────────────────────────────────────────────────────────────────
 
 panelSaveBtn.addEventListener('click', async () => {
-  if (!_activeDeviceId) return
-  const device = _devices.find(d => d.id === _activeDeviceId)
+  // Compare with the row used to populate the form, even after an SSE reload.
+  const device = editingDevice
   if (!device) return
 
   panelSaveBtn.disabled = true
@@ -312,36 +312,29 @@ panelSaveBtn.addEventListener('click', async () => {
       if (newDeviceToken !== (device.device_token ?? null)) patch.device_token = newDeviceToken
     }
 
-    if (Object.keys(patch).length) await adminApi.updateDevice(_activeDeviceId, patch)
-
-    // Outlet names + tokens (strip only)
-    if (device.hw_is_strip) {
-      const outlets = device.outlets ?? []
-
-      for (const input of panel.outlets.querySelectorAll('.js-outlet-name')) {
+    // Capture all edits before the first await. The panel may switch devices mid-save.
+    const changes = []
+    if (device.hw_is_strip && !panel.outletsSec.hidden) {
+      for (const input of panel.outlets.querySelectorAll('.js-outlet-name, .js-outlet-token')) {
         const outletId = input.dataset.outletId
-        const original = outlets.find(o => o.outlet_id === outletId)
-        if (original && input.value !== original.name) {
-          try {
-            await adminApi.setOutletName(_activeDeviceId, outletId, input.value)
-          } catch (e) {
-            errors.push(`Outlet ${outletId} name: ${e.message}`)
-          }
+        const original = device.outlets?.find(o => o.outlet_id === outletId)
+        if (!original) continue
+        const isName = input.classList.contains('js-outlet-name')
+        const field = isName ? 'name' : 'token'
+        const value = isName ? input.value : (input.value.trim() || null)
+        if (value !== (original[field] ?? null)) {
+          changes.push({ outletId, field, value })
         }
       }
+    }
 
-      for (const input of panel.outlets.querySelectorAll('.js-outlet-token')) {
-        const outletId = input.dataset.outletId
-        const original = outlets.find(o => o.outlet_id === outletId)
-        const newToken = input.value.trim() || null
-        const oldToken = original?.token ?? null
-        if (newToken !== oldToken) {
-          try {
-            await adminApi.setOutletToken(_activeDeviceId, outletId, newToken)
-          } catch (e) {
-            errors.push(`Outlet ${outletId} token: ${e.message}`)
-          }
-        }
+    if (Object.keys(patch).length) await adminApi.updateDevice(device.id, patch)
+    for (const { outletId, field, value } of changes) {
+      try {
+        const save = field === 'name' ? adminApi.setOutletName : adminApi.setOutletToken
+        await save(device.id, outletId, value)
+      } catch (e) {
+        errors.push(`Outlet ${outletId} ${field}: ${e.message}`)
       }
     }
 
@@ -350,7 +343,7 @@ panelSaveBtn.addEventListener('click', async () => {
       showToast(`Saved with errors: ${errors.join('; ')}`, 'danger')
     } else {
       showToast('Changes saved', 'success')
-      closePanel()
+      if (editingDevice === device) closePanel()
     }
   } catch (err) {
     showToast(err.message || 'Save failed', 'danger')
@@ -363,12 +356,13 @@ panelSaveBtn.addEventListener('click', async () => {
 // ── Panel delete ──────────────────────────────────────────────────────────────
 
 panelDeleteBtn.addEventListener('click', async () => {
-  if (!_activeDeviceId) return
+  const device = editingDevice
+  if (!device) return
   if (!await confirmDelete('Delete this device? This cannot be undone.')) return
   try {
-    await adminApi.deleteDevice(_activeDeviceId)
+    await adminApi.deleteDevice(device.id)
     showToast('Device deleted', 'success')
-    closePanel()
+    if (editingDevice === device) closePanel()
     await loadDevices()
   } catch (err) {
     if (err.status !== 401) showToast(err.message, 'danger')
