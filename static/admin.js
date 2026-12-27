@@ -35,6 +35,8 @@ const panelDeleteBtn = document.getElementById('panelDeleteBtn')
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 function showLogin(err) {
+  clearToken()
+  scanResults.replaceChildren()
   adminSearch.hidden = logoutBtn.hidden = true
   closePanel()
   scanResults.hidden = true
@@ -78,9 +80,7 @@ tokenInput.addEventListener('keydown', e => {
 })
 
 logoutBtn.addEventListener('click', () => {
-  clearToken()
-  tokenInput.value = ''
-  showLogin('')
+  if (canLeaveEditor()) showLogin('')
 })
 
 // ── Devices ───────────────────────────────────────────────────────────────────
@@ -194,14 +194,36 @@ async function handleScanAdd(deviceData) {
 
 // ── Detail panel ──────────────────────────────────────────────────────────────
 
+// Visibility saves immediately. Only compare fields submitted by Save changes.
+let initialValues = new Map()
+let savingDevice = null
+
+function hasChanges() {
+  return Array.from(initialValues).some(([input, value]) => input.value !== value)
+}
+
+function canLeaveEditor() {
+  return editingDevice === savingDevice || !hasChanges() || window.confirm('Discard unsaved changes?')
+}
+
+window.addEventListener('beforeunload', event => {
+  if (!hasChanges()) return
+  event.preventDefault()
+  event.returnValue = true
+})
+
 function openPanel(deviceId) {
+  if (editingDevice?.id === deviceId || !canLeaveEditor()) return
   const device = _devices.find(d => d.id === deviceId)
   if (!device) return
+  for (const input of initialValues.keys()) input.readOnly = false
   document.getElementById('advanced').open = false
   editingDevice = device
   markSelected(deviceId)
 
   fillDetailPanel(device)
+  initialValues = new Map(Array.from(detailPanel.querySelectorAll('input.form-control'),
+    input => [input, input.value]))
   document.getElementById('emptyPanel').hidden = true
   setPasswordVisible(false)   // never carry a revealed password over to another device
   detailPanel.classList.add('open')
@@ -220,13 +242,21 @@ panel.kasaPasswordToggle.addEventListener('click', () => {
 })
 
 function closePanel() {
+  for (const input of initialValues.keys()) {
+    input.readOnly = false
+    input.value = ''
+  }
+  initialValues.clear()
+  panel.outlets.replaceChildren()
   editingDevice = null
   document.getElementById('emptyPanel').hidden = false
   detailPanel.classList.remove('open')
   markSelected(null)
 }
 
-panelClose.addEventListener('click', closePanel)
+panelClose.addEventListener('click', () => {
+  if (canLeaveEditor()) closePanel()
+})
 
 // ── Hide switch ───────────────────────────────────────────────────────────────
 
@@ -257,6 +287,9 @@ panelSaveBtn.addEventListener('click', async () => {
   const device = editingDevice
   if (!device) return
 
+  savingDevice = device
+  const savedInputs = [...initialValues.keys()]
+  for (const input of savedInputs) input.readOnly = true
   panelSaveBtn.disabled = true
   panelSaveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…'
 
@@ -341,6 +374,8 @@ panelSaveBtn.addEventListener('click', async () => {
   } catch (err) {
     showToast(err.message || 'Save failed', 'danger')
   } finally {
+    savingDevice = null
+    for (const input of savedInputs) input.readOnly = false
     panelSaveBtn.disabled = false
     panelSaveBtn.textContent = 'Save changes'
   }
