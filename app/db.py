@@ -5,7 +5,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import event
+from sqlalchemy import delete, event
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlmodel import Field, SQLModel, select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -104,12 +105,11 @@ class Database:
 
     async def add_device(self, device: Device) -> Device:
         async with AsyncSession(self._engine) as session:
-            dup = await session.exec(select(Device).where(Device.mac == device.mac))
-            if dup.first():
-                raise ValueError(f"Device with MAC '{device.mac}' already exists")
-            session.add(device)
+            stmt = insert(Device).values(**device.model_dump()).on_conflict_do_nothing()
+            result = await session.exec(stmt)
+            if not result.rowcount:
+                raise ValueError(f"Device with MAC '{device.mac}' or ID '{device.id}' already exists")
             await session.commit()
-            await session.refresh(device)
             return device
 
     async def remove_device(self, device_id: str) -> None:
@@ -167,12 +167,10 @@ class Database:
 
     async def set_outlet_name(self, device_id: str, outlet_id: str, name: str) -> None:
         async with AsyncSession(self._engine) as session:
-            existing = await session.get(Outlet, (device_id, outlet_id))
-            if existing:
-                existing.name = name
-                session.add(existing)
-            else:
-                session.add(Outlet(device_id=device_id, outlet_id=outlet_id, name=name))
+            stmt = insert(Outlet).values(device_id=device_id, outlet_id=outlet_id, name=name)
+            await session.exec(stmt.on_conflict_do_update(
+                index_elements=["device_id", "outlet_id"], set_={"name": name},
+            ))
             await session.commit()
 
     async def get_outlet_token(self, device_id: str, outlet_id: str) -> str | None:
@@ -191,13 +189,13 @@ class Database:
 
     async def set_outlet_token(self, device_id: str, outlet_id: str, token: str | None) -> None:
         async with AsyncSession(self._engine) as session:
-            existing = await session.get(OutletToken, (device_id, outlet_id))
             if token is None:
-                if existing:
-                    await session.delete(existing)
-            elif existing:
-                existing.token = token
-                session.add(existing)
+                await session.exec(delete(OutletToken).where(
+                    OutletToken.device_id == device_id, OutletToken.outlet_id == outlet_id,
+                ))
             else:
-                session.add(OutletToken(device_id=device_id, outlet_id=outlet_id, token=token))
+                stmt = insert(OutletToken).values(device_id=device_id, outlet_id=outlet_id, token=token)
+                await session.exec(stmt.on_conflict_do_update(
+                    index_elements=["device_id", "outlet_id"], set_={"token": token},
+                ))
             await session.commit()

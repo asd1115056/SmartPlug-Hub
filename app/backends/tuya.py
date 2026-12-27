@@ -122,8 +122,10 @@ def _sync_probe(cfg: DeviceConfig, ip: str, profile: DpsProfile) -> DeviceState:
     try:
         result = device.status()
         _check_result(result)
-        dps: dict = result.get("dps") or {}
-        is_on = bool(dps.get(profile.switch, False))
+        dps = (result or {}).get("dps") or {}
+        if dps.get(profile.switch) is None:
+            raise DeviceOfflineError(f"Tuya status missing switch {profile.switch}")
+        is_on = bool(dps[profile.switch])
         watts = _fetch_watts(device, profile)
     finally:
         device.close()

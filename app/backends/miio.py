@@ -214,6 +214,8 @@ def _get_status_sync(ip: str, cfg: DeviceConfig, profile: MiotProfile) -> Device
 
     ok = [r for r in results if r.get("code") == 0]
     switch_values = {r["siid"]: bool(r["value"]) for r in ok if r.get("piid") == 1}
+    if not switch_values.keys() & siid_map.keys():
+        raise DeviceRejectedError(f"{cfg.mac} returned no outlet states")
     power_result = next(
         (r for r in ok
          if r.get("siid") == profile.power_siid and r.get("piid") == profile.power_piid),
@@ -259,8 +261,11 @@ def _set_power_sync(
 
     device = MiotDevice(ip=ip, token=cfg.miio_token)
     try:
-        device.send("set_properties",
-                    [{"did": cfg.miio_id, "siid": siid, "piid": 1, "value": on}])
+        results = device.send("set_properties", [
+            {"did": cfg.miio_id, "siid": siid, "piid": 1, "value": on},
+        ])
+        if not results or results[0].get("code") != 0:
+            raise DeviceRejectedError(f"{cfg.mac} did not confirm the power command")
     except MiioDeviceError as e:
         raise DeviceRejectedError(f"{cfg.mac} rejected power command: {e}") from e
     except DeviceException as e:

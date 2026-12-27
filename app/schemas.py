@@ -1,8 +1,10 @@
 """Pydantic request/response models and DB+RAM serialization helpers."""
 
 from datetime import datetime
+from ipaddress import IPv4Address
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from .db import Device as DeviceRow
 from .device_service import DeviceEntry
@@ -90,7 +92,7 @@ class SetPowerRequest(BaseModel):
 
 class AddDeviceRequest(BaseModel):
     mac: str
-    type: str
+    type: Literal["kasa", "miio", "tuya"]
     broadcast: str
     ip: str | None = None            # from a scan; omitted → discovered on first contact
     group_name: str | None = None
@@ -101,6 +103,15 @@ class AddDeviceRequest(BaseModel):
     tuya_device_id: str | None = None
     tuya_local_key: str | None = None
     tuya_product_id: str | None = None
+
+    @field_validator("broadcast", "ip")
+    @classmethod
+    def validate_address(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if info.field_name == "ip" and value == "":
+            return None  # a scan without an IP requests discovery on first contact
+        if value is not None:
+            IPv4Address(value)
+        return value
 
 
 class UpdateDeviceRequest(BaseModel):

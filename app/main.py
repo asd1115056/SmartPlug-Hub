@@ -163,13 +163,12 @@ async def refresh_device(device_id: str, svc: DeviceService = Depends(_svc)) -> 
 
 @app.get("/api/v1/events")
 async def sse_stream(request: Request, svc: DeviceService = Depends(_svc)) -> StreamingResponse:
-    q = svc.subscribe()
-
     def _payload() -> str:
         devices = [build_device_out(e).model_dump(mode='json') for e in _visible_devices(svc)]
         return f"data: {json.dumps(devices)}\n\n"
 
     async def generate() -> AsyncGenerator[str, None]:
+        q = svc.subscribe()
         try:
             yield _payload()
             while True:

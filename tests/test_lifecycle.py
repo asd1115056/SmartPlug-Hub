@@ -1,0 +1,78 @@
+import asyncio
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from app.core import DeviceOfflineError, DeviceState
+from app.db import Device
+from app.device_service import DeviceService
+from app.main import sse_stream
+
+pytestmark = pytest.mark.asyncio
+
+
+def make_service():
+    svc = DeviceService(AsyncMock())
+    row = Device(id="test", mac="001122334455", type="kasa", broadcast="192.0.2.255")
+    entry = svc._make_entry(row, {})
+    svc._devices[row.id] = entry
+    entry.backend.discover = AsyncMock(return_value="192.0.2.10")
+    entry.backend.probe = AsyncMock(return_value=DeviceState(None, None, False, True))
+    entry.backend.set_power = AsyncMock()
+    entry.backend.command_interval = 0
+    entry.backend.session_timeout = 0
+    return svc, entry
+
+
+async def test_refresh_without_cached_ip_discovers_once():
+    svc, entry = make_service()
+    await asyncio.gather(svc.refresh("test"), svc.refresh("test"))
+    await svc.stop()
+    entry.backend.discover.assert_awaited_once()
+    entry.backend.probe.assert_awaited_once()
+    assert entry.config.last_known_ip == "192.0.2.10"
+    svc._db.update_device.assert_awaited_once_with("test", {"last_known_ip": "192.0.2.10"})
+
+
+async def test_cancelled_caller_does_not_cancel_shared_power_result():
+    svc, entry = make_service()
+    first = asyncio.create_task(svc.set_power("test", None, True))
+    second = asyncio.create_task(svc.set_power("test", None, True))
+    await asyncio.sleep(0)  # both submitted before the queue processor starts
+    first.cancel()
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert (await asyncio.wait_for(second, 1)).is_on
+        entry.backend.set_power.assert_awaited_once()
+    finally:
+        await svc.stop()
+
+
+async def test_sse_subscription_lives_only_while_streaming():
+    svc = DeviceService(AsyncMock())
+    response = await sse_stream(Mock(), svc)
+    assert not svc._subscribers
+    stream = response.body_iterator
+    assert await anext(stream) == "data: []\n\n"
+    assert len(svc._subscribers) == 1
+    svc._broadcast()
+    svc._broadcast()
+    assert await anext(stream) == "data: []\n\n"
+    await stream.aclose()
+    assert not svc._subscribers
+
+
+async def test_refresh_replaces_cached_ip_and_preserves_it_on_miss():
+    svc, entry = make_service()
+    entry.backend.discover.side_effect = ["192.0.2.10", "192.0.2.11", None]
+    try:
+        await svc.refresh("test")
+        await svc.refresh("test")
+        assert entry.backend.probe.await_args.args[0].ip == "192.0.2.11"
+        with pytest.raises(DeviceOfflineError):
+            await svc.refresh("test")
+        assert entry.config.last_known_ip == "192.0.2.11"
+        assert not entry.is_online
+    finally:
+        await svc.stop()
