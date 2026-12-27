@@ -66,7 +66,7 @@ class KasaBackend(DeviceBackend):
         # can't change), and the queue probes right after every command to read the new state
         device = await self._get_device(cfg)
         try:
-            if outlet_id:
+            if outlet_id is not None:
                 child = next((c for c in (device.children or []) if c.device_id == outlet_id), None)
                 if child is None:
                     raise ValueError(f"Outlet {outlet_id} not found on {cfg.mac}")

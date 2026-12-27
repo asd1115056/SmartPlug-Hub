@@ -94,7 +94,9 @@ class DeviceQueue:
         self._is_closed = True
         # Drain before cancelling so the processor's teardown finds nothing to restart for
         while not self._queue.empty():
-            self._queue.get_nowait().future.set_exception(DeviceNotFoundError(self._device_id))
+            future = self._queue.get_nowait().future
+            if not future.done():
+                future.set_exception(DeviceNotFoundError(self._device_id))
         self._pending.clear()
         if self._processor and not self._processor.done():
             self._processor.cancel()
@@ -121,7 +123,6 @@ class DeviceQueue:
                 except ValueError:
                     pass
 
-                await self._rate_limit()
                 await self._execute(cmd)
 
         finally:
@@ -153,9 +154,11 @@ class DeviceQueue:
                 return None
 
     async def _execute(self, cmd: Command) -> None:
-        logger.debug("[%s] executing command", self._device_id)
-        self._executing = True
         try:
+            # Once dequeued, close() relies on this cancellation handler even while waiting.
+            await self._rate_limit()
+            logger.debug("[%s] executing command", self._device_id)
+            self._executing = True
             result = await cmd.action(self._backend, await self._get_config())
             if not cmd.future.done():
                 cmd.future.set_result(result)
