@@ -2,8 +2,8 @@
 
 import asyncio
 import logging
-from collections.abc import Coroutine
-from dataclasses import dataclass, replace
+from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import dataclass, field, replace
 from typing import Any
 from datetime import UTC, datetime
 
@@ -48,6 +48,7 @@ class DeviceEntry:
     outlet_tokens: dict[str, str]   # outlet_id → access token (only set outlets)
     device_token: str | None        # access token for whole-device on/off
     is_hidden: bool                 # still polled; only the public API leaves it out
+    write_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 # ── Service ───────────────────────────────────────────────────────────────────
@@ -243,7 +244,7 @@ class DeviceService:
         hw = HardwareInfo(alias=state.hw_alias, model=state.hw_model, is_strip=state.hw_is_strip)
         if hw != entry.hw:
             entry.hw = hw
-            self._spawn(self._db.update_device_hw(
+            self._persist(entry, lambda: self._db.update_device_hw(
                 device_id, hw_alias=hw.alias, hw_model=hw.model, hw_is_strip=hw.is_strip,
             ))
         self._broadcast()
@@ -268,8 +269,17 @@ class DeviceService:
         if ip != entry.config.last_known_ip:
             logger.info("Device %s is at %s", entry.config.id, ip)
             entry.config = replace(entry.config, last_known_ip=ip)
-            self._spawn(self._db.update_device(entry.config.id, {"last_known_ip": ip}))
+            self._persist(entry, lambda: self._db.update_device(entry.config.id, {"last_known_ip": ip}))
         return entry.config
+
+    def _persist(self, entry: DeviceEntry, write: Callable[[], Awaitable[Any]]) -> None:
+        """Serialize background writes per device without blocking control or polling."""
+        async def save() -> None:
+            async with entry.write_lock:
+                if self._devices.get(entry.config.id) is entry:
+                    await write()
+
+        self._spawn(save())
 
     def _spawn(self, coro: Coroutine[Any, Any, Any]) -> None:
         task = asyncio.create_task(coro)
