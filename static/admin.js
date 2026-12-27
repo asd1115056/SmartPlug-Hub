@@ -24,11 +24,9 @@ const loginBtn     = document.getElementById('loginBtn')
 const loginErr     = document.getElementById('loginErr')
 const tokenInput   = document.getElementById('tokenInput')
 const logoutBtn    = document.getElementById('logoutBtn')
-const menuBtn      = document.getElementById('menuBtn')
-const menuDropdown = document.getElementById('menuDropdown')
+const adminSearch = document.getElementById('adminSearch')
 const scanBtn      = document.getElementById('scanBtn')
 const deviceFilter = document.getElementById('deviceFilter')
-const panelBackdrop  = document.getElementById('panelBackdrop')
 const detailPanel    = document.getElementById('detailPanel')
 const panelClose     = document.getElementById('panelClose')
 const panelSaveBtn   = document.getElementById('panelSaveBtn')
@@ -37,6 +35,13 @@ const panelDeleteBtn = document.getElementById('panelDeleteBtn')
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 function showLogin(err) {
+  adminSearch.hidden = logoutBtn.hidden = true
+  closePanel()
+  scanResults.hidden = true
+  deviceFilter.value = ''
+  tokenInput.value = ''
+  _devices = []
+  deviceCards.replaceChildren()
   adminView.style.display = 'none'
   loginView.style.display = 'flex'
   loginErr.textContent = err || ''
@@ -44,6 +49,7 @@ function showLogin(err) {
 }
 
 function showAdmin() {
+  adminSearch.hidden = logoutBtn.hidden = false
   loginView.style.display = 'none'
   adminView.style.display = 'block'
   loadDevices()
@@ -74,21 +80,8 @@ tokenInput.addEventListener('keydown', e => {
 logoutBtn.addEventListener('click', () => {
   clearToken()
   tokenInput.value = ''
-  closeMenu()
   showLogin('')
 })
-
-// ── Navbar dropdown ───────────────────────────────────────────────────────────
-
-function closeMenu() { menuDropdown.classList.remove('open') }
-
-menuBtn.addEventListener('click', e => {
-  e.stopPropagation()
-  menuDropdown.classList.toggle('open')
-})
-
-document.addEventListener('click', closeMenu)
-menuDropdown.addEventListener('click', e => e.stopPropagation())
 
 // ── Devices ───────────────────────────────────────────────────────────────────
 
@@ -127,7 +120,7 @@ function renderCards() {
 
 function markSelected(deviceId) {
   deviceCards.querySelectorAll('.admin-device-card').forEach(c => {
-    c.classList.toggle('selected', c.dataset.deviceId === deviceId)
+    c.setAttribute('aria-pressed', String(c.dataset.deviceId === deviceId))
   })
 }
 
@@ -162,7 +155,7 @@ scanBtn.addEventListener('click', async () => {
     scanResults.hidden = false
   } finally {
     scanBtn.disabled = false
-    scanBtn.innerHTML = '<i class="bi bi-radar me-1"></i>Scan'
+    scanBtn.innerHTML = '<i class="bi bi-radar me-2"></i>Scan network'
   }
 })
 
@@ -204,12 +197,13 @@ async function handleScanAdd(deviceData) {
 function openPanel(deviceId) {
   const device = _devices.find(d => d.id === deviceId)
   if (!device) return
+  document.getElementById('advanced').open = false
   editingDevice = device
   markSelected(deviceId)
 
   fillDetailPanel(device)
+  document.getElementById('emptyPanel').hidden = true
   setPasswordVisible(false)   // never carry a revealed password over to another device
-  panelBackdrop.classList.add('open')
   detailPanel.classList.add('open')
 }
 
@@ -227,13 +221,12 @@ panel.kasaPasswordToggle.addEventListener('click', () => {
 
 function closePanel() {
   editingDevice = null
-  panelBackdrop.classList.remove('open')
+  document.getElementById('emptyPanel').hidden = false
   detailPanel.classList.remove('open')
   markSelected(null)
 }
 
 panelClose.addEventListener('click', closePanel)
-panelBackdrop.addEventListener('click', closePanel)
 
 // ── Hide switch ───────────────────────────────────────────────────────────────
 
@@ -242,13 +235,13 @@ panelBackdrop.addEventListener('click', closePanel)
 panel.hiddenInput.addEventListener('change', async () => {
   const deviceId = editingDevice?.id
   if (!deviceId) return
-  const isHidden = panel.hiddenInput.checked
+  const isHidden = !panel.hiddenInput.checked
   panel.hiddenInput.disabled = true
   try {
     await adminApi.updateDevice(deviceId, { is_hidden: isHidden })
     showToast(isHidden ? 'Hidden from dashboard' : 'Shown on dashboard', 'success')
   } catch (err) {
-    if (editingDevice?.id === deviceId) panel.hiddenInput.checked = !isHidden
+    if (editingDevice?.id === deviceId) panel.hiddenInput.checked = isHidden
     if (err.status === 401) onUnauth()
     else showToast(err.message || 'Failed to change visibility', 'danger')
   } finally {
@@ -349,7 +342,7 @@ panelSaveBtn.addEventListener('click', async () => {
     showToast(err.message || 'Save failed', 'danger')
   } finally {
     panelSaveBtn.disabled = false
-    panelSaveBtn.innerHTML = '<i class="bi bi-floppy me-1"></i>Save Changes'
+    panelSaveBtn.textContent = 'Save changes'
   }
 })
 
