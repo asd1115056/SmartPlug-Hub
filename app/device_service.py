@@ -7,6 +7,8 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 from datetime import UTC, datetime
 
+from sqlalchemy.exc import OperationalError
+
 from .command_queue import DeviceQueue
 from .core import (
     DeviceBackend, DeviceConfig, DeviceNotFoundError, DeviceOfflineError, DeviceRejectedError,
@@ -48,6 +50,7 @@ class DeviceEntry:
     outlet_tokens: dict[str, str]   # outlet_id → access token (only set outlets)
     device_token: str | None        # access token for whole-device on/off
     is_hidden: bool                 # still polled; only the public API leaves it out
+    rejected_polls: int = 0
     write_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
@@ -231,6 +234,7 @@ class DeviceService:
         entry.is_online = True
         entry.last_updated = datetime.now(UTC)
         entry.poll_rejection = None
+        entry.rejected_polls = 0
         if not was_online:
             logger.info("Device %s is now online", device_id)
         hw = HardwareInfo(alias=state.hw_alias, model=state.hw_model, is_strip=state.hw_is_strip)
@@ -268,8 +272,19 @@ class DeviceService:
         """Serialize background writes per device without blocking control or polling."""
         async def save() -> None:
             async with entry.write_lock:
-                if self._devices.get(entry.config.id) is entry:
-                    await write()
+                delays = (0, 0.1, 0.5)
+                for attempt, delay in enumerate(delays, 1):
+                    if delay:
+                        await asyncio.sleep(delay)
+                    if self._devices.get(entry.config.id) is not entry:
+                        return
+                    try:
+                        await write()
+                        return
+                    except (OperationalError, OSError):
+                        if attempt == len(delays):
+                            raise
+                        logger.warning("Retrying database update for %s", entry.config.id)
 
         self._spawn(save())
 
@@ -316,7 +331,16 @@ class DeviceService:
                 if is_reconnect:
                     await backend.close()
                 return await backend.probe(config)
-            except (DeviceRejectedError, DeviceOfflineError, DeviceNotFoundError):
+            except DeviceRejectedError as e:
+                # Count inside the queue so a later success always resets the streak.
+                entry.rejected_polls += 1
+                if str(e) != entry.poll_rejection:
+                    logger.warning("Device %s rejected poll: %s", device_id, e)
+                    entry.poll_rejection = str(e)
+                if entry.rejected_polls == 3 and entry.is_online:
+                    self._mark_offline(device_id, entry)
+                raise
+            except (DeviceOfflineError, DeviceNotFoundError):
                 raise
             except Exception:
                 self._mark_offline(device_id, entry)
@@ -328,14 +352,7 @@ class DeviceService:
             return  # removed while this poll cycle was running
         except DeviceOfflineError:
             return
-        except DeviceRejectedError as e:
-            # Reachable but refused the query: not offline, just no fresh state this cycle.
-            # A lasting refusal (e.g. an unsupported model) would repeat every cycle: warn once.
-            if str(e) != entry.poll_rejection:
-                logger.warning("Device %s rejected poll: %s", device_id, e)
-                entry.poll_rejection = str(e)
-            else:
-                logger.debug("Device %s rejected poll again: %s", device_id, e)
+        except DeviceRejectedError:
             return
         except Exception:
             logger.exception("Unexpected error probing %s", device_id)

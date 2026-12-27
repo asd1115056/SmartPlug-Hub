@@ -70,3 +70,38 @@ test('partial strip readings preserve positions and mismatched power warns', asy
   await page.waitForSelector('.toast.type-warning')
   assert.match(await page.locator('.toast').first().innerText(), /Socket 3 is still off/)
 })
+
+test('delayed power response cannot overwrite newer SSE or announce stale success', async t => {
+  let resolveRequest
+  const request = new Promise(resolve => { resolveRequest = resolve })
+  const page = await openPage(t, '/', route => resolveRequest(route))
+  const snapshot = (time, on) => {
+    const device = strip('kasa', 1)
+    device.last_updated = '2026-01-01T00:00:00.' + time + 'Z'
+    device.outlets[0].is_on = on
+    return device
+  }
+  await publish(page, [snapshot('000001', false)])
+  const button = page.locator('.toggle-switch')
+  await button.click()
+  const route = await request
+  await publish(page, [snapshot('000003', false)])
+  await route.fulfill({ json: snapshot('000002', true) })
+  await page.waitForSelector('.toggle-switch:enabled')
+  assert.equal(await button.getAttribute('aria-checked'), 'false')
+  assert.equal(await page.locator('.toast.type-success').count(), 0)
+})
+
+test('matching SSE before HTTP still confirms the power action once', async t => {
+  const device = strip('kasa', 1)
+  const page = await openPage(t, '/', async route => {
+    device.last_updated = '2026-01-01T00:00:01Z'
+    device.outlets[0].is_on = true
+    await publish(page, [device])
+    await route.fulfill({ json: device })
+  })
+  await publish(page, [device])
+  await page.locator('.toggle-switch').click()
+  await page.waitForSelector('.toast.type-success')
+  assert.equal(await page.locator('.toast').count(), 1)
+})
