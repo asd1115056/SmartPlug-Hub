@@ -53,6 +53,15 @@ class DeviceEntry:
 
 # ── Service ───────────────────────────────────────────────────────────────────
 
+async def _wait_shared(future: asyncio.Future[DeviceState]) -> DeviceState:
+    try:
+        return await asyncio.shield(future)
+    except asyncio.CancelledError:
+        # The queue logs failures. Observe the exception if the last waiter left.
+        future.add_done_callback(lambda f: None if f.cancelled() else f.exception())
+        raise
+
+
 class DeviceService:
     """Owns all runtime device state: polling, command dispatch, SSE broadcast."""
 
@@ -116,14 +125,7 @@ class DeviceService:
     async def set_power(self, device_id: str, outlet_id: str | None, on: bool) -> DeviceState:
         logger.info("set_power %s outlet=%s on=%s", device_id, outlet_id, on)
         entry = self.get_device(device_id)
-        try:
-            # Identical pending commands share the same future across callers.
-            state = await asyncio.shield(entry.queue.submit(outlet_id, on))
-        except DeviceOfflineError:
-            self._mark_offline(device_id, entry)
-            raise
-        self._update_state(device_id, entry, state)
-        return state
+        return await _wait_shared(entry.queue.submit(outlet_id, on))
 
     async def rename_outlet(self, device_id: str, outlet_id: str, name: str) -> None:
         """Push a hardware alias change — serialized against power commands and polling."""
@@ -135,12 +137,7 @@ class DeviceService:
             # alias until the next poll
             return await backend.probe(config)
 
-        try:
-            state = await entry.queue.run(action)
-        except DeviceOfflineError:
-            self._mark_offline(device_id, entry)
-            raise
-        self._update_state(device_id, entry, state)
+        await entry.queue.run(action)
 
     async def refresh(self, device_id: str) -> DeviceState:
         """Drop the connection and rediscover the device's IP — queued like any operation.
@@ -165,14 +162,7 @@ class DeviceService:
             self._refreshes[device_id] = future
             future.add_done_callback(lambda _: self._refreshes.pop(device_id, None))
 
-        try:
-            # Shielded: one caller going away must not cancel the refresh the others await
-            state = await asyncio.shield(future)
-        except DeviceOfflineError:
-            self._mark_offline(device_id, entry)
-            raise
-        self._update_state(device_id, entry, state)
-        return state
+        return await _wait_shared(future)
 
     # ── SSE ──────────────────────────────────────────────────────────────────
 
@@ -234,6 +224,8 @@ class DeviceService:
     # ── Internal ─────────────────────────────────────────────────────────────
 
     def _update_state(self, device_id: str, entry: DeviceEntry, state: DeviceState) -> None:
+        if self._devices.get(device_id) is not entry:
+            return
         was_online = entry.is_online
         entry.state = state
         entry.is_online = True
@@ -292,6 +284,8 @@ class DeviceService:
             logger.error("Background task failed", exc_info=task.exception())
 
     def _mark_offline(self, device_id: str, entry: DeviceEntry) -> None:
+        if self._devices.get(device_id) is not entry:
+            return
         was_online = entry.is_online
         entry.is_online = False
         if was_online:
@@ -318,18 +312,21 @@ class DeviceService:
             return
 
         async def action(backend: DeviceBackend, config: DeviceConfig) -> DeviceState:
-            if is_reconnect:
-                await backend.close()
-            return await backend.probe(config)
+            try:
+                if is_reconnect:
+                    await backend.close()
+                return await backend.probe(config)
+            except (DeviceRejectedError, DeviceOfflineError, DeviceNotFoundError):
+                raise
+            except Exception:
+                self._mark_offline(device_id, entry)
+                raise
 
         try:
-            state = await entry.queue.run(action)
+            await entry.queue.run(action)
         except DeviceNotFoundError:
             return  # removed while this poll cycle was running
-        except DeviceOfflineError as e:
-            if entry.is_online:
-                logger.warning("Device %s unreachable: %s", device_id, e)
-            self._mark_offline(device_id, entry)
+        except DeviceOfflineError:
             return
         except DeviceRejectedError as e:
             # Reachable but refused the query: not offline, just no fresh state this cycle.
@@ -342,9 +339,7 @@ class DeviceService:
             return
         except Exception:
             logger.exception("Unexpected error probing %s", device_id)
-            self._mark_offline(device_id, entry)
             return
-        self._update_state(device_id, entry, state)
 
     async def _poll_loop(self) -> None:
         while True:
@@ -366,7 +361,11 @@ class DeviceService:
             config=_make_config(row),
             backend=backend,
             # Late-bound on purpose: resolved (and the IP discovered if missing) per command
-            queue=DeviceQueue(row.id, backend, lambda: self._config_for(entry)),
+            queue=DeviceQueue(
+                row.id, backend, lambda: self._config_for(entry),
+                on_state=lambda state: self._update_state(row.id, entry, state),
+                on_offline=lambda: self._mark_offline(row.id, entry),
+            ),
             name=row.name,
             group_name=row.group_name,
             state=None,
