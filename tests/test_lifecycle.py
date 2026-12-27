@@ -76,3 +76,41 @@ async def test_refresh_replaces_cached_ip_and_preserves_it_on_miss():
         assert not entry.is_online
     finally:
         await svc.stop()
+
+
+async def test_poll_after_power_keeps_latest_result():
+    svc, entry = make_service()
+    entry.backend.probe.side_effect = [DeviceState(None, None, False, v) for v in (True, False)]
+    await asyncio.gather(svc.set_power("test", None, True), svc._probe_one("test", entry))
+    await svc.stop()
+    assert entry.backend.probe.await_count == 2
+    assert entry.state.is_on is False
+
+
+@pytest.mark.parametrize("offline", [False, True])
+async def test_disconnected_caller_still_publishes_result(offline):
+    svc, entry = make_service()
+    entry.is_online = offline
+    events = svc.subscribe()
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def probe(config):
+        started.set()
+        await release.wait()
+        if offline:
+            raise DeviceOfflineError("lost connection")
+        return DeviceState(None, None, False, True)
+
+    entry.backend.probe.side_effect = probe
+    caller = asyncio.create_task(svc.set_power("test", None, True))
+    await asyncio.wait_for(started.wait(), 1)
+    caller.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await caller
+    release.set()
+    await asyncio.wait_for(entry.queue._processor, 1)
+    assert entry.is_online is not offline
+    assert not events.empty()
+    if not offline:
+        assert entry.state.is_on
+    await svc.stop()

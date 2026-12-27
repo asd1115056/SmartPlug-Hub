@@ -32,7 +32,12 @@ class DeviceQueue:
         device_id: str,
         backend: DeviceBackend,
         get_config: Callable[[], Awaitable[DeviceConfig]],
+        *,
+        on_state: Callable[[DeviceState], None] | None = None,
+        on_offline: Callable[[], None] | None = None,
     ) -> None:
+        self._on_state = on_state
+        self._on_offline = on_offline
         self._device_id = device_id
         self._backend = backend
         # Awaited per command, inside the serialized run: config edits apply without a rebuild,
@@ -159,7 +164,15 @@ class DeviceQueue:
             await self._rate_limit()
             logger.debug("[%s] executing command", self._device_id)
             self._executing = True
-            result = await cmd.action(self._backend, await self._get_config())
+            # Publish once in execution order, even if all callers disconnected.
+            try:
+                result = await cmd.action(self._backend, await self._get_config())
+            except DeviceOfflineError:
+                if self._on_offline:
+                    self._on_offline()
+                raise
+            if self._on_state and isinstance(result, DeviceState):
+                self._on_state(result)
             if not cmd.future.done():
                 cmd.future.set_result(result)
             logger.debug("[%s] command completed", self._device_id)
