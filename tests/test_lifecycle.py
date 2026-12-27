@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from app.core import DeviceOfflineError, DeviceState
+from app.core import DeviceOfflineError, DeviceRejectedError, DeviceState
 from app.db import Device
 from app.device_service import DeviceService
 from app.main import sse_stream
@@ -114,3 +114,26 @@ async def test_disconnected_caller_still_publishes_result(offline):
     if not offline:
         assert entry.state.is_on
     await svc.stop()
+
+
+async def test_rejected_polls_require_consecutive_failures_and_recover():
+    svc, entry = make_service()
+    ok = DeviceState(None, None, False, True)
+    refused = DeviceRejectedError("no switch readings")
+    entry.backend.probe.side_effect = [ok, refused, refused, ok, refused, refused, refused, ok]
+    for online in [True, True, True, True, True, True, False, True]:
+        await svc._probe_one("test", entry)
+        assert entry.is_online is online
+    await svc.stop()
+
+
+@pytest.mark.parametrize("failures", [1, 3])
+async def test_persistence_retries_are_bounded_and_release_lock(failures):
+    svc, entry = make_service()
+    write = svc._db.update_device
+    write.side_effect = [OSError("busy")] * failures + [None, None]
+    svc._set_ip(entry, "192.0.2.10")
+    svc._set_ip(entry, "192.0.2.11")
+    await svc.stop()
+    ips = [call.args[1]["last_known_ip"] for call in write.await_args_list]
+    assert ips == ["192.0.2.10"] * min(failures + 1, 3) + ["192.0.2.11"]

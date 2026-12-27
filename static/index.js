@@ -46,6 +46,7 @@ devicesContainer.addEventListener('click', async e => {
   if (!button) return
   const { deviceId, outletId, action } = button.dataset
   if (pending.has(deviceId)) return
+  const initial = devices.find(d => d.id === deviceId)
   pending.add(deviceId)
   button.closest('.device-card').classList.add('loading')
   try {
@@ -53,7 +54,14 @@ devicesContainer.addEventListener('click', async e => {
       ? await togglePower(button.dataset, promptToken)
       : await refreshDevice(deviceId)
     if (!updated) return // token prompt cancelled
-    devices = devices.map(d => d.id === updated.id ? updated : d)
+    const current = devices.find(d => d.id === deviceId)
+    if (!current) return
+    // The API emits UTC timestamps. Keep microseconds and normalize whole seconds.
+    const stamp = d => (d.last_updated ?? '').replace(/Z$/, '')
+    if (current !== initial && stamp(current) > stamp(updated)) return
+    const sameReading = current !== initial && stamp(current) === stamp(updated)
+    if (sameReading && !current.is_online) return
+    if (!sameReading) devices = devices.map(d => d.id === updated.id ? updated : d)
     const target = outletId ? updated.outlets.find(o => o.outlet_id === outletId) : updated
     const label = outletId ? `${updated.name} / ${target?.name ?? outletId}` : updated.name
     if (!updated.is_online || (action && target?.is_on == null)) {
