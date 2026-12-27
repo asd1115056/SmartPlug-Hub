@@ -3,19 +3,12 @@ import { esc, fmtTime } from './common.js'
 const tabsNav = document.getElementById('tabs-nav')
 const devicesContainer = document.getElementById('devices-container')
 
-export function renderTabs(devices, activeGroup, searchQuery, onSelect) {
-  const groups = [...new Set(devices.filter(d => d.group_name).map(d => d.group_name))]
-  if (!devices.length) { tabsNav.innerHTML = ''; return }
-
-  const effectiveActive = searchQuery ? 'all' : activeGroup
-  const tabs = [
-    { id: 'all', label: 'All', count: devices.length },
-    ...groups.map(g => ({ id: g, label: g, count: devices.filter(d => d.group_name === g).length })),
-  ]
+export function renderTabs({ tabs, active }, onSelect) {
+  if (!tabs[0].count) { tabsNav.innerHTML = ''; return }
 
   tabsNav.innerHTML = `<ul class="nav nav-tabs">${tabs.map(t => `
     <li class="nav-item">
-      <button class="nav-link ${effectiveActive === t.id ? 'active' : ''}" data-group="${esc(t.id)}">
+      <button class="nav-link ${active === t.id ? 'active' : ''}" data-group="${esc(t.id)}">
         ${esc(t.label)} <span class="badge text-bg-secondary ms-1">${t.count}</span>
       </button>
     </li>`).join('')}</ul>`
@@ -25,9 +18,8 @@ export function renderTabs(devices, activeGroup, searchQuery, onSelect) {
   )
 }
 
-export function renderDevices(devices, searchQuery, activeGroup) {
-
-  if (!devices.length) {
+export function renderDevices({ tabs, singles, strips }, pending) {
+  if (!tabs[0].count) {
     devicesContainer.innerHTML = `
       <div class="alert alert-info">
         <strong>No devices.</strong> Add devices from the <a href="/admin">Admin panel</a>.
@@ -35,36 +27,23 @@ export function renderDevices(devices, searchQuery, activeGroup) {
     return
   }
 
-  let filtered = devices
-  if (searchQuery) {
-    const q = searchQuery.toLowerCase()
-    filtered = devices.filter(d =>
-      d.name.toLowerCase().includes(q) ||
-      d.outlets.some(o => o.name.toLowerCase().includes(q))
-    )
-  } else if (activeGroup !== 'all') {
-    filtered = devices.filter(d => d.group_name === activeGroup)
-  }
-
-  if (!filtered.length) {
+  if (!singles.length && !strips.length) {
     devicesContainer.innerHTML = '<p class="text-muted py-3">No matching devices.</p>'
     return
   }
 
-  const singles = filtered.filter(d => !d.is_strip)
-  const strips  = filtered.filter(d => d.is_strip)
   const showLabels = singles.length > 0 && strips.length > 0
 
   let html = ''
   if (singles.length) {
     html += showLabels ? '<div class="section-label">Single plugs</div>' : ''
     html += `<div class="row g-3 ${strips.length ? 'mb-4' : ''}">${singles.map(d => `
-      <div class="col-12 col-md-6">${_deviceCard(d)}</div>`).join('')}</div>`
+      <div class="col-12 col-md-6">${_deviceCard(d, pending.has(d.id))}</div>`).join('')}</div>`
   }
   if (strips.length) {
     html += showLabels ? '<div class="section-label mt-2">Power strips</div>' : ''
     html += `<div class="row g-3">${strips.map(d => `
-      <div class="col-12 col-md-6">${_deviceCard(d)}</div>`).join('')}</div>`
+      <div class="col-12 col-md-6">${_deviceCard(d, pending.has(d.id))}</div>`).join('')}</div>`
   }
 
   devicesContainer.innerHTML = html
@@ -115,31 +94,34 @@ function _deviceHeader(d) {
     </div>`
 }
 
-function _deviceCard(d) {
+function _deviceCard(d, loading) {
   const stateClass = d.is_online ? 'state-online' : 'state-offline'
   const body = d.is_strip ? _outletList(d.id, d.outlets, d.is_online) : _singleControlRow(d)
   return `
-    <div class="card device-card ${stateClass}" data-device-id="${d.id}">
+    <div class="card device-card ${stateClass}${loading ? ' loading' : ''}" data-device-id="${d.id}">
       ${_deviceHeader(d)}
       <div class="card-body p-0">${body}</div>
     </div>`
 }
 
+function _powerSwitch(deviceId, target, online) {
+  const outlet = target.outlet_id == null ? '' : ` data-outlet-id="${esc(target.outlet_id)}"`
+  return `<button class="toggle-switch ${target.is_on ? 'is-on' : ''}"
+    data-device-id="${esc(deviceId)}"${outlet} data-action="${target.is_on ? 'off' : 'on'}"
+    data-has-token="${target.has_token ? '1' : ''}" ${online ? '' : 'disabled'}></button>`
+}
+
+function _lockIcon(target) {
+  return `<i class="bi bi-lock-fill me-1" style="font-size:.8rem;opacity:.75;visibility:${target.has_token ? 'visible' : 'hidden'}"></i>`
+}
+
 function _singleControlRow(d) {
-  const onClass      = d.is_on ? 'is-on' : ''
-  const action       = d.is_on ? 'off' : 'on'
-  const disabledAttr = d.is_online ? '' : 'disabled'
-  const hasWatts     = d.watts !== null && d.watts !== undefined
-  const wattsText    = hasWatts ? _fmtWatts(d.watts) : '— W'
-  const lockIcon     = `<i class="bi bi-lock-fill me-1" style="font-size:.8rem;opacity:.75;visibility:${d.has_token ? 'visible' : 'hidden'}"></i>`
   return `
-    <div class="control-row ${onClass}">
-      <span class="row-label">${lockIcon}${esc(d.name)}</span>
+    <div class="control-row ${d.is_on ? 'is-on' : ''}">
+      <span class="row-label">${_lockIcon(d)}${esc(d.name)}</span>
       <div class="d-flex align-items-center">
-        <span class="row-watts">${wattsText}</span>
-        <button class="toggle-switch ${onClass}"
-          data-device-id="${d.id}" data-action="${action}"
-          data-has-token="${d.has_token ? '1' : ''}" ${disabledAttr}></button>
+        <span class="row-watts">${d.watts == null ? '— W' : _fmtWatts(d.watts)}</span>
+        ${_powerSwitch(d.id, d, d.is_online)}
       </div>
     </div>`
 }
@@ -182,21 +164,13 @@ function _outletList(deviceId, outlets, isOnline) {
     const msg = isOnline ? 'No outlets' : 'Outlets appear once the device is reachable'
     return `<p class="text-muted text-center p-3 mb-0">${msg}</p>`
   }
-  const disabledAttr = isOnline ? '' : 'disabled'
   return outlets.map(o => {
-    const onClass   = o.is_on ? 'is-on' : ''
-    const action    = o.is_on ? 'off' : 'on'
-    const hasWatts  = o.watts !== null && o.watts !== undefined
-    const wattsText = hasWatts ? _fmtWatts(o.watts) : '— W'
-    const wattsTip  = hasWatts ? '' : ' title="Power monitoring not supported for individual outlets"'
-    const lockIcon  = `<i class="bi bi-lock-fill me-1" style="font-size:.8rem;opacity:.75;visibility:${o.has_token ? 'visible' : 'hidden'}"></i>`
+    const tip = o.watts == null ? ' title="Power monitoring not supported for individual outlets"' : ''
     return `
-      <div class="outlet-row ${onClass}">
-        <span class="outlet-name">${lockIcon}${esc(o.name)}</span>
-        <span class="outlet-watts"${wattsTip}>${wattsText}</span>
-        <button class="toggle-switch ${onClass}"
-          data-device-id="${deviceId}" data-outlet-id="${esc(o.outlet_id)}"
-          data-action="${action}" data-has-token="${o.has_token ? '1' : ''}" ${disabledAttr}></button>
+      <div class="outlet-row ${o.is_on ? 'is-on' : ''}">
+        <span class="outlet-name">${_lockIcon(o)}${esc(o.name)}</span>
+        <span class="outlet-watts"${tip}>${o.watts == null ? '— W' : _fmtWatts(o.watts)}</span>
+        ${_powerSwitch(deviceId, o, isOnline)}
       </div>`
   }).join('')
 }
