@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="/static/js/theme.js"></script>
   <title>SmartPlug Hub</title>
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
@@ -10,36 +11,34 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <nav class="navbar navbar-expand navbar-dark bg-dark border-bottom border-secondary">
-    <div class="container">
-      <span class="navbar-brand">
-        <i class="bi bi-plug-fill text-success me-2"></i>SmartPlug Hub
-      </span>
-      <div class="ms-auto d-flex align-items-center gap-2">
-        <a href="/admin" class="btn btn-sm btn-outline-secondary">
-          <i class="bi bi-shield-lock me-1"></i>Admin
-        </a>
-        <div id="notif-wrapper" class="position-relative">
-          <button id="notif-btn" class="notif-btn" title="Notification history">
-            <i class="bi bi-bell-fill"></i>
-            <span id="notif-badge" class="notif-badge d-none">0</span>
-          </button>
-          <div id="notif-dropdown" class="notif-dropdown d-none"></div>
-        </div>
+  <nav class="topbar">
+    <div class="shell">
+      <a class="brand" href="/"><i class="bi bi-lightning-charge"></i>SmartPlug</a>
+      <a href="/" aria-current="page">Dashboard</a>
+      <a href="/admin">Admin</a>
+      <label class="search-box">
+        <i class="bi bi-search"></i>
+        <input type="search" id="search-input" aria-label="Search devices or outlets" placeholder="Search devices or outlets" autocomplete="off">
+      </label>
+      <button id="theme-toggle" class="icon-button"></button>
+      <div id="notif-wrapper">
+        <button id="notif-btn" class="icon-button" aria-label="Notification history" title="Notification history">
+          <i class="bi bi-bell"></i>
+          <span id="notif-badge" class="d-none"></span>
+        </button>
+        <div id="notif-dropdown" class="d-none"></div>
       </div>
     </div>
   </nav>
-
-  <div class="container py-4">
-    <div class="mb-3">
-      <input type="search" id="search-input" class="form-control" placeholder="Search devices…" autocomplete="off">
+  <main class="shell">
+    <div class="groups">
+      <div id="tabs-nav"></div>
+      <span id="summary"></span>
     </div>
-
     <div id="server-offline-banner" class="alert alert-danger d-none mb-3" role="alert">
       Cannot reach server &mdash; retrying&hellip;
     </div>
 
-    <div id="tabs-nav" class="mb-3"></div>
     <div id="devices-container">
       <div class="text-center py-5">
         <div class="spinner-border text-primary" role="status">
@@ -48,7 +47,7 @@
         <p class="mt-2 text-muted">Loading devices…</p>
       </div>
     </div>
-  </div>
+  </main>
 
   <div id="toast-container" class="toast-container position-fixed top-0 start-50 translate-middle-x p-3"></div>
 
