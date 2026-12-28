@@ -1,4 +1,4 @@
-import { esc } from '../common.js'
+import { cardColor, esc } from '../common.js'
 
 export const deviceCards = document.getElementById('deviceCards')
 export const scanResults = document.getElementById('scanResults')
@@ -73,10 +73,9 @@ export function renderDeviceCards(devices, filter = '') {
     const name = d.name || d.hw_alias || _formatMac(d.mac)
     const hidden = d.is_hidden ? '<i class="bi bi-eye-slash" title="Hidden"></i>' : ''
     return `
-      <button class="admin-device-card device-columns" data-device-id="${esc(d.id)}">
+      <button class="admin-device-card" data-color="${esc(cardColor(d))}" data-device-id="${esc(d.id)}">
         <span><strong>${esc(name)} ${hidden}</strong>
-          <small>${esc(d.type)} ${esc(d.hw_model)}</small></span>
-        <span>${esc(d.group_name || '—')}</span>
+          <small><span class="text-capitalize">${esc(d.type)}</span> ${esc(d.hw_model)}${d.group_name ? ' · ' + esc(d.group_name) : ''}</small></span>
         <span class="${d.is_online ? 'online' : 'offline'}">${d.is_online ? 'Online' : 'Offline'}</span>
       </button>`
   }).join('')
@@ -260,6 +259,7 @@ export function fillDetailPanel(device) {
 
 // Only what mirrors the server, so a live update never overwrites what the user is editing
 export function fillPanelInfo(device) {
+  panel.name.parentElement.dataset.color = cardColor(device)
   // The switch saves on its own; skip it while its request is in flight
   if (!panel.hiddenInput.disabled) panel.hiddenInput.checked = !device.is_hidden
   if (device.is_online) {

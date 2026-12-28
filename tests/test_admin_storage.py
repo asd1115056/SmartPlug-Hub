@@ -9,7 +9,7 @@ from app.admin import service
 from app.admin.router import set_outlet_token
 from app.db import Database, Device
 from app.device_service import DeviceService
-from app.schemas import AddDeviceRequest, SetOutletTokenRequest
+from app.schemas import AddDeviceRequest, SetOutletTokenRequest, build_admin_device_out
 
 MAC = "001122334455"
 BROADCAST = "192.168.0.255"
@@ -93,6 +93,7 @@ async def test_group_colors_survive_moves_and_reuse_free_slots(db):
 
     first, second = await asyncio.gather(add(0, "Office"), add(1, "Office"))
     assert first.group_color == second.group_color == 0
+    assert build_admin_device_out(first, None).group_color == 0
     for i in range(1, 12):
         assert (await add(i + 1, str(i))).group_color == i
     assert (await add(13, "Overflow")).group_color == 0

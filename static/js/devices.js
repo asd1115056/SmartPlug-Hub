@@ -1,4 +1,4 @@
-import { esc, fmtTime } from './common.js'
+import { cardColor, esc, fmtTime } from './common.js'
 
 const tabsNav = document.getElementById('tabs-nav')
 const devicesContainer = document.getElementById('devices-container')
@@ -29,7 +29,7 @@ export function renderDevices({ tabs, singles, strips }, pending) {
   }
   function section(title, items, kind) {
     if (!items.length) return ''
-    return `<section><h2>${title}</h2><div class="device-grid ${kind}">
+    return `<section><h2 class="${kind === 'strips' && !singles.length ? 'visually-hidden' : ''}">${title}</h2><div class="device-grid ${kind}">
       ${items.map(d => deviceCard(d, pending.has(d.id), duplicates.has(d.name))).join('')}
     </div></section>`
   }
@@ -38,7 +38,7 @@ export function renderDevices({ tabs, singles, strips }, pending) {
 }
 
 function watts(value) {
-  return value == null ? '— W' : `${Number(value.toFixed(3))} W`
+  return value == null ? '— W' : `${value.toFixed(1)} W`
 }
 
 function lock(target) {
@@ -69,14 +69,14 @@ function deviceCard(d, loading, duplicate) {
     const total = d.watts ?? (d.outlets.some(o => o.watts != null)
       ? d.outlets.reduce((sum, o) => sum + (o.watts ?? 0), 0) : null)
     content = `<div class="pair">${header}
-        ${d.is_online ? watts(total) : status + refresh}</div>
+        ${d.is_online ? `<span class="watts">${watts(total)}</span>` : status + refresh}</div>
       ${d.outlets.map((o, i) => `<div class="outlet-row">
         <small>${String(i + 1).padStart(2, '0')}</small>
-        <span>${esc(o.name)} ${lock(o)}</span>
-        <span>${d.is_online ? watts(o.watts) : '— W'}</span>
+        <span class="outlet-name">${esc(o.name)} ${lock(o)}</span>
+        <span class="watts">${d.is_online ? watts(o.watts) : '— W'}</span>
         ${o.is_on == null ? '<small>Unavailable</small>' : power(d, o, loading, label)}
       </div>`).join('') || '<p class="mt-3">No outlet data yet</p>'}`
   }
   return `<article class="device-card ${loading ? 'loading' : ''}" aria-busy="${loading}"
-    data-color="${esc(d.group_color ?? '')}" data-device-id="${esc(d.id)}" title="${esc([d.group_name, d.model || d.type].filter(Boolean).join(' · '))} · Last seen: ${esc(time)}">${content}</article>`
+    data-color="${esc(cardColor(d))}" data-device-id="${esc(d.id)}" title="${esc([d.group_name, d.model || d.type].filter(Boolean).join(' · '))} · Last seen: ${esc(time)}">${content}</article>`
 }
