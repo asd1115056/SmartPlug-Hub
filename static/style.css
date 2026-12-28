@@ -42,20 +42,21 @@ h2 { font-size:21px; font-weight:650; margin:0 0 17px }
 .strips { gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)) }
 .device-card { padding:15px 17px; background:var(--surface); border:1px solid var(--line); border-radius:6px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
 /* Stable palette slots stored by the server. */
-.device-card[data-color="0"] { --dark-group:#bcabed; --light-group:#614598 }
-.device-card[data-color="1"] { --dark-group:#77cfbb; --light-group:#157461 }
-.device-card[data-color="2"] { --dark-group:#f4ad80; --light-group:#984605 }
-.device-card[data-color="3"] { --dark-group:#8abff2; --light-group:#215e99 }
-.device-card[data-color="4"] { --dark-group:#e6ce76; --light-group:#795b00 }
-.device-card[data-color="5"] { --dark-group:#eaa2c5; --light-group:#963661 }
-.device-card[data-color="6"] { --dark-group:#9fce83; --light-group:#436a26 }
-.device-card[data-color="7"] { --dark-group:#81d3e3; --light-group:#116978 }
-.device-card[data-color="8"] { --dark-group:#e5a395; --light-group:#994131 }
-.device-card[data-color="9"] { --dark-group:#9daff4; --light-group:#4054a0 }
-.device-card[data-color="10"] { --dark-group:#ccd881; --light-group:#56650c }
-.device-card[data-color="11"] { --dark-group:#d7a3ec; --light-group:#79338f }
-.device-card { --group:var(--dark-group,var(--muted)); box-shadow:inset 3px 0 var(--group) }
-[data-bs-theme=light] .device-card { --group:var(--light-group,var(--muted)) }
+[data-color="0"] { --dark-group:#bcabed; --light-group:#614598 }
+[data-color="1"] { --dark-group:#77cfbb; --light-group:#157461 }
+[data-color="2"] { --dark-group:#f4ad80; --light-group:#984605 }
+[data-color="3"] { --dark-group:#8abff2; --light-group:#215e99 }
+[data-color="4"] { --dark-group:#e6ce76; --light-group:#795b00 }
+[data-color="5"] { --dark-group:#eaa2c5; --light-group:#963661 }
+[data-color="6"] { --dark-group:#9fce83; --light-group:#436a26 }
+[data-color="7"] { --dark-group:#81d3e3; --light-group:#116978 }
+[data-color="8"] { --dark-group:#e5a395; --light-group:#994131 }
+[data-color="9"] { --dark-group:#9daff4; --light-group:#4054a0 }
+[data-color="10"] { --dark-group:#ccd881; --light-group:#56650c }
+[data-color="11"] { --dark-group:#d7a3ec; --light-group:#79338f }
+[data-color] { --group:var(--dark-group,var(--muted)) }
+.device-card { box-shadow:inset 3px 0 var(--group) }
+[data-bs-theme=light] [data-color] { --group:var(--light-group,var(--muted)) }
 .device-card strong { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; font-size:21px; line-height:24px; letter-spacing:-.45px; font-weight:600 }
 .group-label { color:var(--group); font-size:14px; font-weight:400; letter-spacing:normal }
 .singles .group-label { margin-left:auto }

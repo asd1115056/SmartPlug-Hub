@@ -34,3 +34,11 @@ export function fmtTime(iso) {
     return `${date.toLocaleTimeString(undefined, { hour12: true })} UTC${sign}${offset}`
   } catch { return '' }
 }
+
+// A strip without a room still needs a recognizable header after filtering.
+export function cardColor(d) {
+  if (d.group_color != null || !(d.is_strip ?? d.hw_is_strip)) return d.group_color ?? ''
+  let hash = 0
+  for (const ch of d.id) hash = (hash * 31 + ch.charCodeAt(0)) % 12
+  return hash
+}

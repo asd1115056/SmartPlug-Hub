@@ -54,7 +54,10 @@ function showAdmin() {
   adminSearch.hidden = logoutBtn.hidden = false
   loginView.style.display = 'none'
   adminView.style.display = 'block'
-  loadDevices()
+  loadDevices().then(() => {
+    const first = deviceCards.querySelector('.admin-device-card')
+    if (first && !editingDevice && getToken()) openPanel(first.dataset.deviceId)
+  })
   if (!isLiveConnected) {
     isLiveConnected = true
     connectSSE(onLiveUpdate)

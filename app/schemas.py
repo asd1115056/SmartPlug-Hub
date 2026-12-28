@@ -49,6 +49,7 @@ class AdminDeviceOut(BaseModel):
     mac: str
     type: str
     group_name: str | None
+    group_color: int | None = None
     broadcast: str
     kasa_username: str | None
     kasa_password: str | None
@@ -207,6 +208,7 @@ def build_admin_device_out(
         mac=row.mac,
         type=row.type,
         group_name=row.group_name,
+        group_color=row.group_color,
         broadcast=row.broadcast,
         kasa_username=row.kasa_username,
         kasa_password=row.kasa_password,

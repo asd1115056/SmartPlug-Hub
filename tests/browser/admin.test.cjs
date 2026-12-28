@@ -61,9 +61,42 @@ test('six-outlet editor fits the desktop in both themes', async t => {
     assert.equal(await page.locator('.js-outlet-token').count(), 6)
     const group = await page.locator('#panelGroupInput').boundingBox()
     const token = await page.locator('.js-outlet-token').last().boundingBox()
-    assert.ok(Math.abs(group.x - token.x) < 1)
+    const name = await page.locator(".js-outlet-name").last().boundingBox()
+    assert.ok(name.width > token.width * 2)
+    assert.ok(Math.abs(group.x + group.width - token.x - token.width) < 1)
     const save = await page.locator('#panelSaveBtn').boundingBox()
     assert.ok(save.y + save.height <= page.viewportSize().height)
     await page.click('#theme-toggle')
   }
+})
+
+test('admin selects the first device once and matches its color to the editor', async t => {
+  const devices = ['Desk', 'Rack'].map((id, i) => ({
+    id, name: id, type: 'kasa', hw_is_strip: true, hw_model: 'HS300',
+    group_name: i ? null : 'Lab B', group_color: i ? null : 0,
+    outlets: [{ outlet_id: '1', name: 'EVB', token: 'demo' }],
+  }))
+  const page = await openPage(t, '/admin', route => route.fulfill({ json: devices }))
+  await page.fill('#tokenInput', 'demo')
+  await page.click('#loginBtn')
+  const selected = page.locator('.admin-device-card[aria-pressed=true]')
+  const header = page.locator('#detailPanel > .pair')
+  assert.equal(await selected.getAttribute('data-device-id'), 'Desk')
+  assert.match(await selected.innerText(), /HS300 · Lab B/)
+  assert.equal(await header.getAttribute('data-color'), '0')
+  assert.equal(await page.getAttribute('.js-outlet-token', 'type'), 'password')
+  await page.click('[data-device-id="Rack"]')
+  const color = await selected.getAttribute('data-color')
+  assert.match(color, /^\d+$/)
+  assert.equal(await header.getAttribute('data-color'), color)
+  await page.click('#panelClose')
+  await page.evaluate(async () => {
+    const cards = document.querySelector('#deviceCards')
+    await new Promise(resolve => {
+      const observer = new MutationObserver(() => { observer.disconnect(); resolve() })
+      observer.observe(cards, { childList: true })
+      stream.onmessage({ data: '[]' })
+    })
+  })
+  assert.equal(await header.isVisible(), false)
 })

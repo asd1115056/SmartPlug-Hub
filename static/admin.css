@@ -15,21 +15,28 @@
 .admin-heading { margin:26px 0 }
 h1 { font-size:23px; font-weight:650; margin:0 }
 h1 small { font-size:16px; color:var(--muted); margin-left:8px }
-.workspace { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:20px; align-items:start; padding-bottom:32px }
+.workspace { display:grid; grid-template-columns:minmax(0,35fr) minmax(0,65fr); gap:20px; align-items:start; padding-bottom:32px }
 .inventory { overflow:auto; max-height:max(480px,calc(100vh - 178px)) }
-.device-columns { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr) 76px; align-items:center; padding:12px 18px; gap:12px; color:var(--muted); font-size:14px }
-.inventory > .device-columns { position:sticky; top:0; background:var(--surface) }
-.admin-device-card { text-align:left; background:none; border:0; border-top:1px solid var(--line); width:100%; min-height:65px; padding-block:8px; overflow-wrap:anywhere }
-.admin-device-card strong { display:block; color:var(--ink); font-size:16px; margin-bottom:3px }
-.admin-device-card small { display:block; font-size:13px; text-transform:capitalize }
+.admin-device-card {
+  display:grid; grid-template-columns:9px minmax(0,1fr) auto; align-items:center; gap:12px;
+  text-align:left; background:none; color:var(--muted); font-size:13px; border:0;
+  width:100%; min-height:78px; padding:12px 18px; overflow-wrap:anywhere
+}
+.admin-device-card + .admin-device-card { border-top:1px solid var(--line) }
+.admin-device-card::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--group) }
+.admin-device-card strong { display:block; color:var(--ink); font-size:16px; margin-bottom:4px }
+.admin-device-card small { font-size:13px }
 .admin-device-card:hover, .scan-row:hover { background:var(--page) }
-.admin-device-card[aria-pressed=true] { background:color-mix(in srgb,var(--switch-on) 18%,transparent); box-shadow:inset 3px 0 var(--accent) }
+.admin-device-card[aria-pressed=true], #detailPanel > .pair {
+  background:color-mix(in srgb,var(--group) 17%,var(--page))
+}
+.admin-device-card[aria-pressed=true] { box-shadow:inset 3px 0 var(--group) }
 .online { color:var(--success) }
-.device-columns span:last-child:is(.online,.offline)::before { content:'●'; margin-right:7px; font-size:11px }
 #deviceCards p { text-align:center }
 #emptyPanel { text-align:center; padding:100px 20px; color:var(--muted) }
-#detailPanel.open { display:block; padding:20px 22px 14px }
-#panelName { font-size:20px; margin:0; overflow-wrap:anywhere }
+#detailPanel.open { display:block; padding:0 22px }
+#detailPanel > .pair { margin:0 -22px; padding:16px 22px; border-radius:5px 5px 0 0 }
+#panelName { font-size:18px; margin:0; overflow-wrap:anywhere }
 .form-switch { margin:0; flex:none }
 .form-switch .form-check-input { cursor:pointer; width:40px; height:22px; margin-top:0; margin-right:10px }
 .fields, .outlet-fields { display:grid; gap:15px; align-items:center }
@@ -40,13 +47,14 @@ h1 small { font-size:16px; color:var(--muted); margin-left:8px }
 .form-control::placeholder { color:var(--muted) }
 #detailPanel label,.outlet-fields,summary,.panel-info-lbl { font-size:14px; color:var(--muted) }
 #panelOutletsSec, .panel-sec { margin-top:12px }
-.outlet-fields { grid-template-columns:24px minmax(0,1fr) minmax(0,43%); margin:8px 0 }
+.outlet-fields { grid-template-columns:24px minmax(0,1fr) minmax(0,24%); margin:10px 0 }
+.js-outlet-token { font-size:14px; color:var(--muted) }
 details { margin:14px 0 }
 summary:hover { color:var(--ink) }
 .panel-info-row, .actions { display:flex; justify-content:space-between; gap:12px; align-items:center }
 .panel-sec-title { font-weight:600; margin-bottom:10px }
 .panel-info-val { overflow-wrap:anywhere }
-.actions { border-top:1px solid var(--line); padding-top:12px; flex-wrap:wrap }
+.actions { border-top:1px solid var(--line); padding:14px 0; flex-wrap:wrap; position:sticky; bottom:0; background:var(--surface); z-index:2 }
 #panelDeleteBtn { color:var(--error); margin-right:auto; padding-left:0 }
 #panelClose, .input-group button { color:var(--muted); border-color:var(--line) }
 #panelClose:hover,.input-group button:hover { color:var(--ink); background:var(--page) }
@@ -61,7 +69,8 @@ summary:hover { color:var(--ink) }
   .inventory { max-height:310px }
 }
 @media (max-width:600px) {
-  #detailPanel.open,.device-columns { padding:14px }
+  #detailPanel.open { padding:0 14px }
+  #detailPanel > .pair { margin:0 -14px; padding:14px }
   .fields { grid-template-columns:1fr }
   .outlet-fields { gap:6px }
   .pair { flex-wrap:wrap }

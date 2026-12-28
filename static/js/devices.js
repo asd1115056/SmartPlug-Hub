@@ -1,4 +1,4 @@
-import { esc, fmtTime } from './common.js'
+import { cardColor, esc, fmtTime } from './common.js'
 
 const tabsNav = document.getElementById('tabs-nav')
 const devicesContainer = document.getElementById('devices-container')
@@ -39,14 +39,6 @@ export function renderDevices({ tabs, singles, strips }, pending) {
 
 function watts(value) {
   return value == null ? '— W' : `${value.toFixed(1)} W`
-}
-
-// A strip without a room still needs a recognizable header after filtering.
-function cardColor(d) {
-  if (d.group_color != null || !d.is_strip) return d.group_color ?? ''
-  let hash = 0
-  for (const ch of d.id) hash = (hash * 31 + ch.charCodeAt(0)) % 12
-  return hash
 }
 
 function lock(target) {
