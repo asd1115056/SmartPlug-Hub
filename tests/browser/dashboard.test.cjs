@@ -105,3 +105,22 @@ test('matching SSE before HTTP still confirms the power action once', async t =>
   await page.waitForSelector('.toast.type-success')
   assert.equal(await page.locator('.toast').count(), 1)
 })
+
+test('same-name strips identify their rooms and toast stays bottom right', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  await publish(page, ['Office', 'Lab'].map(group_name => ({
+    ...strip(group_name, 6), name: 'Bench', group_name,
+  })))
+  for (const room of ['Office', 'Lab']) {
+    const label = `Bench (${room})`
+    assert.equal(await page.getByText(label, { exact: true }).count(), 1)
+    assert.equal(await page.getByRole('switch', { name: label + ' / Socket 1' }).count(), 1)
+  }
+  await page.evaluate(async () => {
+    const { showToast } = await import('/static/js/notifications.js')
+    showToast('Connected', 'success')
+  })
+  const box = await page.locator('.toast').boundingBox()
+  const { width, height } = page.viewportSize()
+  assert.ok(width - box.x - box.width < 30 && height - box.y - box.height < 30)
+})

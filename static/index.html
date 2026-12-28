@@ -10,11 +10,10 @@
   <link href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="dashboard">
   <nav class="topbar">
     <div class="shell">
-      <a class="brand" href="/"><i class="bi bi-lightning-charge"></i>SmartPlug</a>
-      <a href="/" aria-current="page">Dashboard</a>
+      <a class="brand" href="/"><i class="bi bi-plug"></i>SmartPlug</a>
       <a href="/admin">Admin</a>
       <label class="search-box">
         <i class="bi bi-search"></i>
@@ -33,7 +32,6 @@
   <main class="shell">
     <div class="groups">
       <div id="tabs-nav"></div>
-      <span id="summary"></span>
     </div>
     <div id="server-offline-banner" class="alert alert-danger d-none mb-3" role="alert">
       Cannot reach server &mdash; retrying&hellip;
@@ -49,7 +47,7 @@
     </div>
   </main>
 
-  <div id="toast-container" class="toast-container position-fixed top-0 start-50 translate-middle-x p-3"></div>
+  <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
 
   <!-- Token prompt modal -->
   <div class="modal fade" id="tokenModal" tabindex="-1">
