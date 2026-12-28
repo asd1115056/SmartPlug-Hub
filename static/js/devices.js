@@ -49,24 +49,16 @@ function cardColor(d) {
   return hash
 }
 
-function outletName(name) {
-  const prefix = name.match(/^#\d+(?=\s)/)?.[0]
-  if (!prefix) return esc(name)
-  return `<b>${prefix}</b>${esc(name.slice(prefix.length))}`
-}
-
 function lock(target) {
   return target.has_token ? '<i class="bi bi-lock" title="Token required"></i>' : ''
 }
 
 function power(d, target, loading, label) {
   const outlet = target.outlet_id == null ? '' : ` data-outlet-id="${esc(target.outlet_id)}"`
-  const state = d.is_online ? (target.is_on ? 'ON' : 'OFF') : '—'
-  return `<span class="power-control"><span aria-hidden="true">${state}</span>
-    <button class="toggle-switch" role="switch" aria-checked="${!!target.is_on}"
+  return `<button class="toggle-switch" role="switch" aria-checked="${!!target.is_on}"
     aria-label="${esc(outlet ? label + ' / ' + target.name : label)}"
     data-device-id="${esc(d.id)}"${outlet} data-action="${target.is_on ? 'off' : 'on'}"
-    data-has-token="${target.has_token ? '1' : ''}" ${!d.is_online || loading ? 'disabled' : ''}></button></span>`
+    data-has-token="${target.has_token ? '1' : ''}" ${!d.is_online || loading ? 'disabled' : ''}></button>`
 }
 
 function deviceCard(d, loading, duplicate) {
@@ -88,7 +80,7 @@ function deviceCard(d, loading, duplicate) {
         ${d.is_online ? `<span class="watts">${watts(total)}</span>` : status + refresh}</div>
       ${d.outlets.map((o, i) => `<div class="outlet-row">
         <small>${String(i + 1).padStart(2, '0')}</small>
-        <span class="outlet-name">${outletName(o.name)} ${lock(o)}</span>
+        <span class="outlet-name">${esc(o.name)} ${lock(o)}</span>
         <span class="watts">${d.is_online ? watts(o.watts) : '— W'}</span>
         ${o.is_on == null ? '<small>Unavailable</small>' : power(d, o, loading, label)}
       </div>`).join('') || '<p class="mt-3">No outlet data yet</p>'}`
