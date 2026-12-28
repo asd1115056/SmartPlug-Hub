@@ -51,6 +51,8 @@ Devices and accounts are managed through the admin panel at `/admin` — no conf
 
 **Scan Network**: click *Scan* at the top of the admin panel to discover Kasa, MiIO, and Tuya devices on every local network interface. Results are grouped by subnet and show type, model, IP, and MAC. Click *+ Add* on any row to immediately register the device. Click the device card to open its detail panel and set a name, group, or credentials.
 
+Group colors are assigned automatically and stored in SQLite. New groups use the least-used of 12 colors. Removing the last device from a group releases its color. Ungrouped devices use gray.
+
 #### Finding your Kasa device MAC and credentials
 
 ```bash

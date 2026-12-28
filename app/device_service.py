@@ -50,6 +50,7 @@ class DeviceEntry:
     outlet_tokens: dict[str, str]   # outlet_id → access token (only set outlets)
     device_token: str | None        # access token for whole-device on/off
     is_hidden: bool                 # still polled; only the public API leaves it out
+    group_color: int | None = None
     rejected_polls: int = 0
     write_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
@@ -203,6 +204,7 @@ class DeviceService:
         entry.config = replace(_make_config(row), last_known_ip=entry.config.last_known_ip)
         entry.name = row.name
         entry.group_name = row.group_name
+        entry.group_color = row.group_color
         entry.device_token = row.device_token
         entry.is_hidden = row.is_hidden
         self._broadcast()
@@ -385,6 +387,7 @@ class DeviceService:
             ),
             name=row.name,
             group_name=row.group_name,
+            group_color=row.group_color,
             state=None,
             hw=HardwareInfo(alias=row.hw_alias, model=row.hw_model, is_strip=row.hw_is_strip),
             is_online=False,

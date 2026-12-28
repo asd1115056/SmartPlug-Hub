@@ -82,3 +82,21 @@ async def test_outlet_token_clear_survives_restart(db):
 def test_scan_without_ip_keeps_discovery_enabled():
     body = AddDeviceRequest(mac=MAC, type="kasa", broadcast=BROADCAST, ip="")
     assert body.ip is None
+
+
+@pytest.mark.asyncio
+async def test_group_colors_survive_moves_and_reuse_free_slots(db):
+    async def add(i, group):
+        return await db.add_device(Device(
+            id=str(i), mac=f"{i:012x}", type="kasa", broadcast=BROADCAST, group_name=group,
+        ))
+
+    first, second = await asyncio.gather(add(0, "Office"), add(1, "Office"))
+    assert first.group_color == second.group_color == 0
+    for i in range(1, 12):
+        assert (await add(i + 1, str(i))).group_color == i
+    assert (await add(13, "Overflow")).group_color == 0
+    assert (await db.update_device("2", {"group_name": "Office"})).group_color == 0
+    assert (await add(14, "New room")).group_color == 1
+    assert (await db.update_device("2", {"group_name": None})).group_color is None
+    assert (await db.get_device("3")).group_color == 2

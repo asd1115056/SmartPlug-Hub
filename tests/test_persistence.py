@@ -51,3 +51,32 @@ async def test_delayed_write_cannot_overwrite_newer_value(tmp_path, monkeypatch,
         release.set()
         await asyncio.gather(*svc._background_tasks)
         await db.close()
+
+
+@pytest.mark.asyncio
+async def test_upgrade_existing_groups_and_restart(tmp_path):
+    from alembic import command
+    from app.migrate import alembic_config, migration_engine
+    from app.schemas import build_device_out
+
+    path = tmp_path / "old.db"
+    engine = migration_engine(path)
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0002")
+        for i, group in enumerate(["Lab", "Office", "Lab", None]):
+            conn.exec_driver_sql(
+                "INSERT INTO device (id,mac,type,broadcast,hw_is_strip,group_name) "
+                "VALUES (?,?,'kasa','192.0.2.255',0,?)", (str(i), f"{i:012x}", group),
+            )
+    engine.dispose()
+    for _ in range(2):
+        db = Database(path)
+        await db.initialize()
+        try:
+            svc = DeviceService(db)
+            rows = sorted(await db.get_devices(), key=lambda d: d.id)
+            assert [build_device_out(svc._make_entry(d, {})).group_color for d in rows] == [
+                0, 1, 0, None,
+            ]
+        finally:
+            await db.close()

@@ -24,6 +24,7 @@ class DeviceOut(BaseModel):
     id: str
     name: str
     group_name: str | None
+    group_color: int | None = None
     type: str
     model: str | None
     is_strip: bool
@@ -183,6 +184,7 @@ def build_device_out(entry: DeviceEntry) -> DeviceOut:
         id=entry.config.id,
         name=entry.name or entry.hw.alias or f"Unnamed ···{entry.config.mac[-4:]}",
         group_name=entry.group_name,
+        group_color=entry.group_color,
         type=entry.config.type,
         model=entry.hw.model,
         is_strip=entry.hw.is_strip,
