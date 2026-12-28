@@ -137,3 +137,19 @@ async def test_persistence_retries_are_bounded_and_release_lock(failures):
     await svc.stop()
     ips = [call.args[1]["last_known_ip"] for call in write.await_args_list]
     assert ips == ["192.0.2.10"] * min(failures + 1, 3) + ["192.0.2.11"]
+
+
+async def test_frontend_revalidates_modules_after_upgrade():
+    from app.main import FrontendFiles, _STATIC_DIR, admin_page, index
+
+    for endpoint in (index, admin_page):
+        assert (await endpoint()).headers["cache-control"] == "no-cache"
+
+    files = FrontendFiles(directory=_STATIC_DIR)
+    scope = {"method": "GET", "headers": []}
+    response = await files.get_response("js/common.js", scope)
+    assert response.headers["cache-control"] == "no-cache"
+    scope["headers"] = [(b"if-none-match", response.headers["etag"].encode())]
+    cached = await files.get_response("js/common.js", scope)
+    assert cached.status_code == 304
+    assert cached.headers["cache-control"] == "no-cache"

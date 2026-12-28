@@ -188,3 +188,16 @@ test('strip headers retain full names and numbered outlets retain Host text', as
   assert.ok(await row.getByRole('switch').isDisabled())
   assert.equal(await row.locator('.watts').innerText(), '— W')
 })
+
+test('a cached pre-upgrade common module cannot block the first snapshot', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  // The former URL exposes only the three exports available before PR #74.
+  await page.route('http://localhost/static/js/common.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: "export { esc, fmtTime, request } from './common.js?legacy-implementation'",
+  }))
+  await page.reload()
+  await publish(page, [strip('Bench', 6)])
+  assert.equal(await page.locator('.outlet-row').count(), 6)
+  assert.equal(await page.getByText('Loading devices…').count(), 0)
+})

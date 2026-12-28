@@ -1,4 +1,4 @@
-import { cardColor, esc } from '../common.js'
+import { cardColor, esc } from '../common.js?v=2'
 
 export const deviceCards = document.getElementById('deviceCards')
 export const scanResults = document.getElementById('scanResults')
