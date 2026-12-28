@@ -106,7 +106,7 @@ test('matching SSE before HTTP still confirms the power action once', async t =>
   assert.equal(await page.locator('.toast').count(), 1)
 })
 
-test('same-name strips identify their rooms and toast stays bottom right', async t => {
+test('same-name strips identify their rooms and toast stays top center', async t => {
   const page = await openPage(t, '/', route => route.abort())
   await publish(page, ['Office', 'Lab'].map(group_name => ({
     ...strip(group_name, 6), name: 'Bench', group_name,
@@ -121,6 +121,25 @@ test('same-name strips identify their rooms and toast stays bottom right', async
     showToast('Connected', 'success')
   })
   const box = await page.locator('.toast').boundingBox()
-  const { width, height } = page.viewportSize()
-  assert.ok(width - box.x - box.width < 30 && height - box.y - box.height < 30)
+  const { width } = page.viewportSize()
+  assert.equal(box.y, 16)
+  assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1)
+})
+
+test('dashboard confirmations expire before errors', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  await page.clock.install()
+  await page.evaluate(async () => {
+    const { showToast } = await import('/static/js/notifications.js')
+    showToast('Connected', 'success')
+    showToast('Unreachable', 'danger')
+  })
+  await page.clock.runFor(1800)
+  assert.equal(await page.locator('.toast').count(), 2)
+  await page.clock.runFor(600)
+  assert.equal(await page.locator('.toast.type-success').count(), 0)
+  await page.clock.runFor(2300)
+  assert.equal(await page.locator('.toast.type-danger').count(), 1)
+  await page.clock.runFor(800)
+  assert.equal(await page.locator('.toast').count(), 0)
 })
