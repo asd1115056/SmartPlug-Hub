@@ -163,3 +163,26 @@ test('group accents follow server slots across searches and themes', async t => 
   const [light] = await colors()
   assert.ok(light && light !== dark[1])
 })
+
+test('strip headers retain full names and numbered outlets retain Host text', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  await page.setViewportSize({width: 1920, height: 1080})
+  const device = strip('03BB', 6)
+  device.name = 'TP-LINK_Power Strip_03BB'
+  const name = '#398 AST2700-A2-GP EVB’s Host'
+  Object.assign(device.outlets[0], {name, watts: 10.03, is_on: true})
+  await publish(page, [device, strip('B89B', 6), strip('0171', 6)])
+  const card = page.locator('article').first()
+  const row = card.locator('.outlet-row').first()
+  assert.equal((await card.boundingBox()).width, 580)
+  assert.equal((await card.locator('strong').innerText()).trim(), device.name)
+  assert.equal((await row.locator('.outlet-name').textContent()).trim(), name)
+  assert.equal(await row.locator('b').innerText(), '#398')
+  assert.equal(await row.locator('.watts').innerText(), '10.0 W')
+  assert.equal(await row.locator('.power-control').innerText(), 'ON')
+  device.is_online = false
+  await publish(page, [device])
+  assert.ok(await card.locator('.refresh-btn').isVisible())
+  assert.ok(await row.getByRole('switch').isDisabled())
+  assert.equal(await row.locator('.power-control').innerText(), '—')
+})
