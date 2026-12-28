@@ -39,7 +39,7 @@ export function showToast(msg, type = 'danger') {
     }
   }
   toastContainer.appendChild(el)
-  const delay = { success: document.body.classList.contains('dashboard') ? 2000 : 2500, info: 2500 }[type] ?? 5000
+  const delay = { success: 2000, info: 2500 }[type] ?? 5000
   const toast = new bootstrap.Toast(el, { delay })
   toast.show()
   el.addEventListener('hidden.bs.toast', () => { toast.dispose(); el.remove() })
