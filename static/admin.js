@@ -3,7 +3,7 @@ import * as adminApi from './js/admin/api.js'
 import {
   deviceCards, scanResults, panel, renderDeviceCards, renderScanResults, fillDetailPanel,
   fillPanelInfo, confirmDelete,
-} from './js/admin/devices.js'
+} from './js/admin/devices.js?v=2'
 import { esc } from './js/common.js'
 import { showToast } from './js/notifications.js'
 import { connectSSE } from './js/sse.js'

@@ -9,8 +9,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 from .admin.router import router as admin_router
 from .core import DeviceNotFoundError, DeviceOfflineError, DeviceRejectedError, tokens_match
@@ -65,9 +66,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await db.close()
 
 
+class FrontendFiles(StaticFiles):
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        # Revalidate application modules across deployments, retaining ETag/304 support.
+        if not path.startswith("vendor/") and path.endswith((".js", ".css", ".html")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app = FastAPI(lifespan=lifespan)
 app.include_router(admin_router)
-app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
+app.mount("/static", FrontendFiles(directory=_STATIC_DIR), name="static")
 
 
 def _svc(request: Request) -> DeviceService:
@@ -90,12 +100,12 @@ def _visible_device(svc: DeviceService, device_id: str) -> DeviceEntry:
 
 @app.get("/")
 async def index() -> FileResponse:
-    return FileResponse(_STATIC_DIR / "index.html")
+    return FileResponse(_STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/admin")
 async def admin_page() -> FileResponse:
-    return FileResponse(_STATIC_DIR / "admin.html")
+    return FileResponse(_STATIC_DIR / "admin.html", headers={"Cache-Control": "no-cache"})
 
 
 # ── Public API ────────────────────────────────────────────────────────────────

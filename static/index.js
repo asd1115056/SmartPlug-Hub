@@ -1,7 +1,7 @@
 import { refreshDevice } from './js/api.js'
 import { connectSSE } from './js/sse.js'
 import { showToast, initNotifBell } from './js/notifications.js'
-import { renderDevices, renderTabs } from './js/devices.js'
+import { renderDevices, renderTabs } from './js/devices.js?v=2'
 import { dashboardView, detectChanges } from './js/dashboard.js'
 import { promptToken } from './js/token-modal.js'
 import { togglePower } from './js/power.js'

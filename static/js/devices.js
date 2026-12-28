@@ -1,4 +1,4 @@
-import { cardColor, esc, fmtTime } from './common.js'
+import { cardColor, esc, fmtTime } from './common.js?v=2'
 
 const tabsNav = document.getElementById('tabs-nav')
 const devicesContainer = document.getElementById('devices-container')
