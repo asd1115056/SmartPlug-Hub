@@ -59,7 +59,8 @@ function deviceCard(d, loading, duplicate) {
     ${loading ? 'disabled' : ''}>Reconnect</button>`
   const status = '<span class="offline">Offline</span>'
   const label = duplicate ? `${d.name} (${d.group_name || d.id})` : d.name
-  const header = `<strong>${esc(label)} ${lock(d)}</strong>`
+  const group = d.group_name ? `<span class="group-label">${esc(d.group_name)}</span>` : ''
+  const header = `<strong><span>${esc(d.group_name ? d.name : label)} ${lock(d)}</span>${group}</strong>`
   let content
   if (!d.is_strip) {
     content = `${header}
@@ -77,5 +78,5 @@ function deviceCard(d, loading, duplicate) {
       </div>`).join('') || '<p class="mt-3">No outlet data yet</p>'}`
   }
   return `<article class="device-card ${loading ? 'loading' : ''}" aria-busy="${loading}"
-    data-device-id="${esc(d.id)}" title="${esc([d.group_name, d.model || d.type].filter(Boolean).join(' · '))} · Last seen: ${esc(time)}">${content}</article>`
+    data-color="${esc(d.group_color ?? '')}" data-device-id="${esc(d.id)}" title="${esc([d.group_name, d.model || d.type].filter(Boolean).join(' · '))} · Last seen: ${esc(time)}">${content}</article>`
 }

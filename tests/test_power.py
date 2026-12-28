@@ -27,7 +27,7 @@ def test_empty_outlet_is_invalid():
 async def test_power_permissions(strip, outlet, token, status):
     entry = SimpleNamespace(
         is_hidden=False, hw=SimpleNamespace(is_strip=strip, model=None),
-        config=SimpleNamespace(id="dev", type="kasa"), name="Desk", group_name=None,
+        config=SimpleNamespace(id="dev", type="kasa"), name="Desk", group_name=None, group_color=None,
         device_token=None if strip else "plug", outlet_tokens={"1": "child"},
         state=None, is_online=False, last_updated=None,
     )

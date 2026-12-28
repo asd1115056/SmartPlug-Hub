@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import delete, event
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from sqlmodel import Field, SQLModel, select
+from sqlmodel import Field, SQLModel, select, update
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .migrate import upgrade
@@ -27,6 +27,7 @@ class Device(SQLModel, table=True):
     type: str                           # "kasa" | "miio" | "tuya"
     broadcast: str
     group_name: str | None = None
+    group_color: int | None = None
 
     name: str | None = None             # null = fall back to hw_alias for display
 
@@ -68,6 +69,22 @@ class OutletToken(SQLModel, table=True):
 
 # ── Database ──────────────────────────────────────────────────────────────────
 
+async def _group_color(session: AsyncSession, name: str | None, device_id: str) -> int | None:
+    """Called after a write acquires SQLite's writer lock. Count groups, not devices."""
+    if not name:
+        return None
+    usage = [0] * 12
+    groups = await session.exec(
+        select(Device.group_name, Device.group_color).where(Device.id != device_id).distinct()
+    )
+    for group, slot in groups:
+        if slot is not None:
+            if group == name:
+                return slot
+            usage[slot] += 1
+    return usage.index(min(usage))
+
+
 class Database:
     """Async SQLite database. One instance per application lifetime."""
 
@@ -105,10 +122,15 @@ class Database:
 
     async def add_device(self, device: Device) -> Device:
         async with AsyncSession(self._engine) as session:
-            stmt = insert(Device).values(**device.model_dump()).on_conflict_do_nothing()
+            stmt = insert(Device).values(**device.model_dump(exclude={"group_color"})).on_conflict_do_nothing()
             result = await session.exec(stmt)
             if not result.rowcount:
                 raise ValueError(f"Device with MAC '{device.mac}' or ID '{device.id}' already exists")
+            device.group_color = await _group_color(session, device.group_name, device.id)
+            if device.group_color is not None:
+                await session.exec(
+                    update(Device).where(Device.id == device.id).values(group_color=device.group_color)
+                )
             await session.commit()
             return device
 
@@ -129,9 +151,12 @@ class Database:
             device = await session.get(Device, device_id)
             if device is None:
                 return None
+            regroup = "group_name" in fields and fields["group_name"] != device.group_name
             for column, value in fields.items():
                 setattr(device, column, value)
-            session.add(device)
+            if regroup:
+                await session.flush()
+                device.group_color = await _group_color(session, device.group_name, device.id)
             await session.commit()
             await session.refresh(device)
             return device

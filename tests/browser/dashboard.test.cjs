@@ -113,7 +113,7 @@ test('same-name strips identify their rooms and toast stays top center', async t
   })))
   for (const room of ['Office', 'Lab']) {
     const label = `Bench (${room})`
-    assert.equal(await page.getByText(label, { exact: true }).count(), 1)
+    assert.equal(await page.locator('.group-label').filter({ hasText: room }).count(), 1)
     assert.equal(await page.getByRole('switch', { name: label + ' / Socket 1' }).count(), 1)
   }
   await page.evaluate(async () => {
@@ -142,4 +142,24 @@ test('dashboard confirmations expire before errors', async t => {
   assert.equal(await page.locator('.toast.type-danger').count(), 1)
   await page.clock.runFor(800)
   assert.equal(await page.locator('.toast').count(), 0)
+})
+
+test('group accents follow server slots across searches and themes', async t => {
+  const page = await openPage(t, '/', route => route.abort())
+  await publish(page, ['Office', 'Lab', 'Office'].map((group_name, i) => ({
+    ...strip('device-' + i, 6), group_name, group_color: i % 2,
+  })))
+  const colors = () => page.locator('.group-label').evaluateAll(labels => labels.map(label => {
+    const color = getComputedStyle(label).color
+    return getComputedStyle(label.closest('article')).boxShadow.includes(color) ? color : null
+  }))
+  const dark = await colors()
+  assert.ok(dark.every(Boolean))
+  assert.equal(dark[0], dark[2])
+  assert.notEqual(dark[0], dark[1])
+  await page.fill('#search-input', 'device-1')
+  assert.deepEqual(await colors(), [dark[1]])
+  await page.click('#theme-toggle')
+  const [light] = await colors()
+  assert.ok(light && light !== dark[1])
 })
